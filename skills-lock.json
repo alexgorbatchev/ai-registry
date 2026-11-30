@@ -11,11 +11,11 @@
     },
     "archify": {
       "source": "alexgorbatchev/archify",
-      "ref": "105162017de8d24e15f438ae3ba3f516a808c444",
-      "commit": "105162017de8d24e15f438ae3ba3f516a808c444",
+      "ref": "ad5d421bdfd25f5375b2f93b89e9a40753dd4e4e",
+      "commit": "ad5d421bdfd25f5375b2f93b89e9a40753dd4e4e",
       "sourceType": "github",
       "skillPath": "archify/SKILL.md",
-      "computedHash": "24729711e4323488eea4c3dddf272e2cbde809d6618195440a4c1595c7c32f1e",
+      "computedHash": "d6b7eff598839262127824ce7fc6a5c9315a4e3d3e0c34719408f99583e99fe9",
       "installMode": "copy"
     },
     "diagnosing-bugs": {

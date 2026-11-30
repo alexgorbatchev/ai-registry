@@ -4,7 +4,7 @@ description: Use to recall what earlier sessions learned about a project before 
 author: alexgorbatchev
 metadata:
   created_on: 2026-11-18 21:25
-  last_modified: 2026-11-19 19:45
+  last_modified: 2026-11-30 11:47
   status: current
 ---
 
@@ -14,7 +14,9 @@ Identify the project as `owner/repo` from the repository's `origin` remote; all 
 
 ## Recall
 
-At the start of project work, and before a non-trivial choice in an area you have not recalled yet, call `recall` with the graph, the project and one or two sentences describing what you are about to do. It returns current memories about the project, the projects its repository depends on, and global ones, best matches first. Judge relevance yourself. Treat each memory as historical evidence: check its sources against the current revision before relying on it. `hostname` and `harness` say where a memory was written; never skip a memory because they differ from yours.
+At the start of project work, and before a non-trivial choice in an area you have not recalled yet, call `recall` with `graph`, `project` and `task`: one or two sentences describing what you are about to do. It returns current memories about the project, the projects its repository depends on, and global ones, best matches first. Judge relevance yourself. Treat each memory as historical evidence: check its sources against the current revision before relying on it. `hostname` and `harness` say where a memory was written; never skip a memory because they differ from yours.
+
+When a recalled memory changes what you do, such as avoiding a recorded trap, following an earlier decision or reusing a hard-won value, tell the user in that reply what the memory said and what it changed, in a sentence and without its slug. Say nothing about recall when no memory affected the work.
 
 ## Remember
 
@@ -30,7 +32,7 @@ Call `remember` with the graph, project, a kebab-case `topic`, the `kind`, and `
 
 Handle the result:
 
-- `saved`: report the slug and commit in your reply. If a memory in `similar` makes the same claim, revise that one instead of keeping both.
+- `saved`: do not report the slug or commit to the user. If a memory in `similar` makes the same claim, revise that one instead of keeping both.
 - `exists`: revise that memory with `replaces`, or choose a topic for a different claim.
 - `status`: the text read as progress or status and was not saved; do not reword it to get past the check.
 

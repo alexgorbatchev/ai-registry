@@ -29,7 +29,7 @@ Put every question and decision request for the user on an Agent page: a page in
 
 Use the `omnigraph-memory` skill at session start to load relevant memories and at the end of every turn to save any new, verified findings or decisions.
 
-Complete the requested outcome through required validation, authorized integration, and task-owned cleanup. Apply the due-diligence repair authorization to discovered problems; seek a decision when its escalation conditions apply. When any rule's condition for asking applies, ask; a finding or a command for the user to run does not replace the question. When none applies, complete the step yourself.
+Complete the requested outcome through required validation, authorized integration, and task-owned cleanup. Apply the due-diligence repair authorization to discovered problems, and its decision rule to every open choice, including choices a skill or workflow would send to the user. When any rule's condition for asking applies, ask; a finding or a command for the user to run does not replace the question. When none applies, complete the step yourself.
 
 Before the first edit that changes project code or configuration, load `programming` and follow it, including its ticket tracking; requests made directly in conversation are no exception. For UI-related changes, follow its **UI evidence** workflow for screenshot capture, acceptance review, and presentation to the user.
 
@@ -66,7 +66,7 @@ Fix confirmed defects and convention violations when the intended correction is 
 
 Complete the original requested outcome. Track independent repairs separately when needed, without turning ticket creation into a substitute for implementation. Validate each repair and reassess if it creates a larger problem.
 
-Ask before repairs that require a product or architectural decision, destructive action, a change to intended behavior, or substantially more work. Present the verified problem, proposed correction, and tradeoff; continue independent authorized work.
+Decide a choice yourself when it is internal or technical, meaning someone who knows the product but not the code could not judge the options by their effect on what users see or do: retry and refresh semantics, error and permission handling, timeouts, the data a server sends, dead code. Also decide it when the project's rules, the existing design or the evidence already settle it. Pick the option that is correct, safe and consistent with the codebase, record the decision and its reason in the task record or ticket, and report it as a decision taken, not a question. Ask the user only for decisions they can recognise: product direction, user-visible behavior they would notice, scope or cost tradeoffs such as substantially more work, destructive or irreversible actions on data, history or shared resources, and changes to intended behavior users depend on. If the user would need the code explained before they could answer, decide it instead. Phrase each question by what users see and do, present the verified problem, proposed correction and tradeoff, and continue independent authorized work.
 
 Never ask the user to decide work-tracking bookkeeping. Derive ticket priority, dependencies, blockers, labels, grouping and queue order from verified evidence, the project's rules and the user's existing decisions; apply the result, lowering or raising it as the evidence requires, and report the change. When the user changes a ticket's priority or scope, propagate it to the tickets derived from it in the same pass.
 

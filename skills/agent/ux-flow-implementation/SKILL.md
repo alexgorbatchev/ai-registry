@@ -4,7 +4,7 @@ description: Use when delivering filed UX flow redesigns as working software, in
 author: alexgorbatchev
 metadata:
   created_on: 2026-11-20 07:04
-  last_modified: 2026-11-23 15:34
+  last_modified: 2026-11-29 23:36
   status: current
 ---
 
@@ -15,7 +15,7 @@ metadata:
 3. Set up under **Setup**, then run the steps under **Deliver** in order. Resume before starting anything new: read [waves](references/waves.md#resume) first when `<local>/units/impl-*.json` checkpoints or tickets claimed by earlier units exist.
 4. Report under **Report**.
 
-Product calls that the proposals and the pattern reference do not settle go to the owner, asked the way the owner's instructions require. Decide and record everything else, including priority, order, slicing and naming; never ask the owner about bookkeeping.
+A product call is a choice the owner can judge from what users see and do. Product calls that the proposals and the pattern reference do not settle go to the owner, asked the way the owner's instructions require. Decide and record everything else, including priority, order, slicing, naming and every choice the owner could judge only after the code is explained, such as retry and refresh semantics, error and permission handling, timeouts, the data a server sends and dead code; never ask the owner about bookkeeping.
 
 ## Setup
 

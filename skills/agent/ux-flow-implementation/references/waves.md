@@ -25,7 +25,7 @@ The orchestrator selects tickets, starts units, reviews what they return, deploy
 ## The wave cycle
 
 1. **Start.** Take the chosen tickets one unit at a time: check capacity, render the brief, start the unit, and start the next once it has landed or checkpointed and released.
-2. **Review returns.** As each unit returns, read its checkpoint, ticket comment and checks against the ticket's acceptance criteria. Send gaps back to the unit. Check that each ticket under `filed` exists and file any defect its notes name without one. A `productCalls` entry goes to the owner as the owner's instructions require; work that does not depend on it continues.
+2. **Review returns.** As each unit returns, read its checkpoint, ticket comment and checks against the ticket's acceptance criteria. Send gaps back to the unit. Check that each ticket under `filed` exists and file any defect its notes name without one. A `productCalls` entry goes to the owner as the owner's instructions require only when it is a product call as SKILL.md defines one; decide any other entry yourself, record the decision and its reason on its ticket, and send the resulting work to a unit. Work that does not depend on a pending call continues.
 3. **Blind review.** When the wave's units have landed, run the [blind review](visual-qa.md#blind-review) of their after frames and its triage. No ticket is accepted without it, and neither the unit nor the orchestrator signs off its own screenshots.
 4. **Deploy and verify.** See below.
 5. **Chrome review.** Run the [chrome review](visual-qa.md#chrome-review) on the deployed wave and file what it finds.

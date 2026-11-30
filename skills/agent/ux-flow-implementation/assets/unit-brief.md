@@ -1,6 +1,6 @@
 # Unit brief: {{unit}}
 
-You implement {{product}} tickets {{tickets}}, in that order, in the repository at `{{repo}}`. Work autonomously: decide everything the tickets, proposals and pattern reference leave open, record each decision on its ticket, and continue. Never ask the owner about priority, order, naming or other bookkeeping. A product call that would change behavior the pattern reference settled goes into your return for the orchestrator, and you continue with work that does not depend on it. Do the work yourself; start no subagents.
+You implement {{product}} tickets {{tickets}}, in that order, in the repository at `{{repo}}`. Work autonomously: decide everything the tickets, proposals and pattern reference leave open, record each decision on its ticket, and continue. Never ask the owner about priority, order, naming or other bookkeeping. Decide technical choices too, such as retry and refresh semantics, error and permission handling, timeouts, the data a server sends and dead code: a choice the owner could judge only after the code is explained is yours. A product call, one the owner can judge from what users see and do, that would change behavior the pattern reference settled goes into your return for the orchestrator, and you continue with work that does not depend on it. Do the work yourself; start no subagents.
 
 You are the heavy lane: you may run builds, the dev server, browser captures, targeted tests and the final gate.
 

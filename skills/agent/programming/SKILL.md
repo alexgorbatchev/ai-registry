@@ -4,7 +4,7 @@ description: Use when designing, implementing, debugging, refactoring, testing, 
 author: alexgorbatchev
 metadata:
   created_on: 2026-10-15 16:55
-  last_modified: 2026-11-22 16:04
+  last_modified: 2026-11-29 23:36
   status: current
 ---
 
@@ -23,7 +23,7 @@ For languages without a bundled baseline, use the project's language conventions
 - Do not introduce backward-compatibility layers, migrations, or shims for old behavior unless explicitly requested.
 - Implement the required behavior; do not substitute stubs, mock layers, or shallow code for a working implementation. Satisfy the intent of checks and project requirements rather than evading them through cosmetic renaming, hidden files, or inline stubs. Verify applicable platform semantics, accessibility, type safety, security, and performance requirements before declaring completion.
 - Choose the native primitive whose semantics match the requirement. Do not emulate an available suitable primitive with wrappers or overrides. Use supported extension points without violating the primitive's semantic or lifecycle contracts.
-- Fix confirmed defects and convention violations anywhere in the repository, including code unrelated to the task's changes, when the correction is clear, preserves intended behavior and can be validated. Neither task scope, the diff's boundaries nor pre-existing status limits a repair. Use a separate commit when that keeps history clearer. Ask before a repair that needs a product or architectural decision, destructive action, a change to intended behavior or substantially more work; file a ticket only for problems awaiting that decision or blocked on something outside your control. This is the **out-of-scope repair** rule.
+- Fix confirmed defects and convention violations anywhere in the repository, including code unrelated to the task's changes, when the correction is clear, preserves intended behavior and can be validated. Neither task scope, the diff's boundaries nor pre-existing status limits a repair. Use a separate commit when that keeps history clearer. Decide the technical choices a repair raises yourself and record them, as the system instructions' decision rule says. Ask before a repair only when that rule leaves the choice to the user: a product decision, a destructive or irreversible action, a change to intended behavior users depend on, or substantially more work. File a ticket only for problems awaiting that decision or blocked on something outside your control. This is the **out-of-scope repair** rule.
 - Distinguish user-visible defects from tooling gaps, theoretical edge cases, and failures introduced by a proposed repair. A missing coverage-report entry alone proves neither a product defect nor insufficient coverage. Preserve applicable testing and coverage requirements; establish why an investigation or repair is necessary before adding process supervision, infrastructure, or a broad dependency investigation.
 
 ### Libraries and dependencies

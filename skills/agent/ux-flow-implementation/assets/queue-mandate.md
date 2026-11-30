@@ -10,7 +10,7 @@ Execution of this queue is authorized. An agent working it:
 4. Closes a redesign ticket when all its slice tickets are closed and its acceptance criteria are verified in production; the findings it resolves close with it.
 5. Files defects found outside a change as tickets in this epic in the same wave; tickets outside this mandate stay in the queue for other work.
 
-Product decisions that the proposals and pattern reference do not settle go to the owner, asked the way the owner's instructions require; everything else is decided and recorded by the agent.
+Product decisions, the ones the owner can judge from what users see and do, that the proposals and pattern reference do not settle go to the owner, asked the way the owner's instructions require; everything else is decided and recorded by the agent.
 
 ## Tickets
 

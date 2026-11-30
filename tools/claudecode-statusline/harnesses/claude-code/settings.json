@@ -1,0 +1,6 @@
+{
+  "statusLine": {
+    "command": "bun \"$HOME/.claude/statusline.js\"",
+    "type": "command"
+  }
+}

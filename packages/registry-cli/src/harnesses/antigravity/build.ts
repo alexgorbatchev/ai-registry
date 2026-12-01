@@ -21,6 +21,10 @@ const SKILLS_DIR_NAME = "skills";
 const MCP_CONFIG_FILE_NAME = "mcp_config.json";
 // MCP server fields that can hold credentials `agy mcp add --header/--env` stores.
 const MCP_SERVER_LIVE_ONLY_KEYS = ["headers", "env"];
+// Antigravity's global hooks file maps hook names to their events. Other tools, such as
+// Orca, write their own named entries into it, so bootstrap writes the registry's named
+// entries there, as it does MCP servers, rather than linking the file.
+const HOOKS_FILE_NAME = "hooks.json";
 
 function getConfigDir(): string {
   return join(homedir(), ".gemini", "config");
@@ -33,13 +37,18 @@ async function finishCommandSkill(skillDir: string): Promise<void> {
   await writeFile(skillFilePath, injectDisableModelInvocation(await readFile(skillFilePath, "utf-8")), "utf-8");
 }
 
-async function stageMcpConfig(context: IHarnessBuildContext, antigravityOutputDir: string): Promise<void> {
-  const sourcePath = join(context.harnessDir, MCP_CONFIG_FILE_NAME);
+// Stages a settings file whose entries bootstrap writes into the live file of the same name.
+async function stageEntriesFile(
+  context: IHarnessBuildContext,
+  antigravityOutputDir: string,
+  fileName: string,
+): Promise<void> {
+  const sourcePath = join(context.harnessDir, fileName);
   if (!existsSync(sourcePath)) {
     return;
   }
 
-  const stagedPath = join(antigravityOutputDir, MCP_CONFIG_FILE_NAME);
+  const stagedPath = join(antigravityOutputDir, fileName);
   await context.buildSupport.stageSourcePath(sourcePath, stagedPath);
   context.buildSupport.syncSettingsFile(stagedPath, { shouldLinkIntoHome: false });
 }
@@ -50,7 +59,8 @@ async function buildOutput(context: IHarnessBuildContext): Promise<void> {
 
   await mkdir(skillsDir, { recursive: true });
   await context.buildSupport.stageSourcePath(context.systemPromptPath, join(antigravityOutputDir, RULES_FILE_NAME));
-  await stageMcpConfig(context, antigravityOutputDir);
+  await stageEntriesFile(context, antigravityOutputDir, MCP_CONFIG_FILE_NAME);
+  await stageEntriesFile(context, antigravityOutputDir, HOOKS_FILE_NAME);
 
   // Antigravity reads neither `~/.agents/skills` nor `~/.claude/skills`, so its output
   // carries every registry skill. Harness skills stage first and win name collisions.
@@ -78,6 +88,15 @@ async function getBootstrapTargets(outputDir: string): Promise<IBootstrapTarget[
       description: "Antigravity MCP servers",
       tables: [["mcpServers"]],
       liveOnlyEntryKeys: MCP_SERVER_LIVE_ONLY_KEYS,
+    },
+    {
+      kind: "entries",
+      sourcePath: join(sourcePath, HOOKS_FILE_NAME),
+      targetPath: join(configDir, HOOKS_FILE_NAME),
+      description: "Antigravity hooks",
+      // Hook names are the file's top-level keys.
+      tables: [[]],
+      liveOnlyEntryKeys: [],
     },
   ];
 }

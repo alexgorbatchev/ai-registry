@@ -14,6 +14,7 @@ import { createSettingsSyncRegistry } from "../../../lib/settingsSync/createSett
 import { createHarnessBuildContext, type IHarnessBuildContextOptions } from "../../__tests__/createHarnessBuildContext";
 
 const TEST_ROOT = factory_testRoot("antigravity-build-tests");
+const HOOKS_SOURCE = '{\n  "agent-pages": { "Stop": [{ "type": "command", "command": "guard" }] }\n}\n';
 
 async function createTestDirectory(): Promise<string> {
   await mkdir(TEST_ROOT, { recursive: true });
@@ -30,6 +31,7 @@ async function writeTestFile(rootDir: string, relativePath: string, content: str
 async function writeHarnessFixture(repositoryRoot: string): Promise<void> {
   await writeTestFile(repositoryRoot, "system/system.md", "Follow the repo guidance.\n");
   await writeTestFile(repositoryRoot, "harnesses/antigravity/mcp_config.json", '{\n  "mcpServers": {}\n}\n');
+  await writeTestFile(repositoryRoot, "harnesses/antigravity/hooks.json", HOOKS_SOURCE);
 }
 
 function buildOutput(repositoryRoot: string, options: IHarnessBuildContextOptions = {}): Promise<void> {
@@ -62,9 +64,10 @@ describe("Antigravity harness build plugin", () => {
     const outputDir = join(repositoryRoot, ".output", "antigravity");
     // Projects and other runtime state belong to the real `~/.gemini/config` that
     // bootstrap links these entries into, so the build creates none of them.
-    expect((await readdir(outputDir)).sort()).toEqual(["AGENTS.md", "mcp_config.json", "skills"]);
+    expect((await readdir(outputDir)).sort()).toEqual(["AGENTS.md", "hooks.json", "mcp_config.json", "skills"]);
     expect(await readFile(join(outputDir, "AGENTS.md"), "utf-8")).toBe("Follow the repo guidance.\n");
     expect(await readFile(join(outputDir, "mcp_config.json"), "utf-8")).toBe('{\n  "mcpServers": {}\n}\n');
+    expect(await readFile(join(outputDir, "hooks.json"), "utf-8")).toBe(HOOKS_SOURCE);
     expect((await readdir(join(outputDir, "skills"))).sort()).toEqual([
       "command-review",
       "harness-skill",
@@ -105,7 +108,7 @@ describe("Antigravity harness build plugin", () => {
     );
   });
 
-  it("registers mcp_config.json for settings sync without linking it into the config folder", async () => {
+  it("registers mcp_config.json and hooks.json for settings sync without linking them into the config folder", async () => {
     const repositoryRoot = await createTestDirectory();
     await writeHarnessFixture(repositoryRoot);
     const settingsSyncRegistry = createSettingsSyncRegistry(join(repositoryRoot, ".output"));
@@ -113,21 +116,23 @@ describe("Antigravity harness build plugin", () => {
     await buildOutput(repositoryRoot, { settingsSyncRegistry });
 
     expect(settingsSyncRegistry.getSyncedSettingsFiles()).toEqual([
+      { relativePath: "antigravity/hooks.json", liveOnlyKeyPaths: [], shouldLinkIntoHome: false },
       { relativePath: "antigravity/mcp_config.json", liveOnlyKeyPaths: [], shouldLinkIntoHome: false },
     ]);
   });
 
-  it("ships no MCP config when the harness declares none", async () => {
+  it("ships no MCP config or hooks when the harness declares none", async () => {
     const repositoryRoot = await createTestDirectory();
     await writeTestFile(repositoryRoot, "system/system.md", "Instructions.\n");
 
     await buildOutput(repositoryRoot);
 
     expect(existsSync(join(repositoryRoot, ".output", "antigravity", "mcp_config.json"))).toBe(false);
+    expect(existsSync(join(repositoryRoot, ".output", "antigravity", "hooks.json"))).toBe(false);
     expect(existsSync(join(repositoryRoot, ".output", "antigravity", "AGENTS.md"))).toBe(true);
   });
 
-  it("links the output into ~/.gemini/config and writes MCP servers into its mcp_config.json", async () => {
+  it("links the output into ~/.gemini/config and writes MCP servers and named hooks into its settings files", async () => {
     const outputDir = await createTestDirectory();
     const configDir = join(homedir(), ".gemini", "config");
 
@@ -145,6 +150,14 @@ describe("Antigravity harness build plugin", () => {
         description: "Antigravity MCP servers",
         tables: [["mcpServers"]],
         liveOnlyEntryKeys: ["headers", "env"],
+      },
+      {
+        kind: "entries",
+        sourcePath: join(outputDir, "antigravity", "hooks.json"),
+        targetPath: join(configDir, "hooks.json"),
+        description: "Antigravity hooks",
+        tables: [[]],
+        liveOnlyEntryKeys: [],
       },
     ]);
   });

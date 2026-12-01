@@ -81,7 +81,7 @@ export async function applyEntriesTarget(
     nextApplied[tableKey] = desiredEntries;
 
     for (const name of new Set([...Object.keys(desiredEntries), ...Object.keys(appliedEntries)])) {
-      const label = `${tableKey}.${name}`;
+      const label = tableKey ? `${tableKey}.${name}` : name;
       const desired = desiredEntries[name];
       const previous = appliedEntries[name];
       const current = liveEntries[name];

@@ -140,4 +140,21 @@ describe("applyEntriesTarget", () => {
       keptExternalEdits: [],
     });
   });
+
+  it("writes and removes top-level entries, keeping other tools' entries, as in Antigravity's hooks.json", async () => {
+    const { target, statePath } = await createTarget();
+    const hooksTarget: IEntriesTarget = { ...target, tables: [[]], liveOnlyEntryKeys: [] };
+    await writeTestFile(hooksTarget.sourcePath, '{ "agent-pages": { "Stop": [{ "command": "guard" }] } }\n');
+    await writeTestFile(hooksTarget.targetPath, '{"other-tool":{"Stop":[{"command":"other"}]}}\n');
+
+    expect((await applyEntriesTarget(hooksTarget, statePath)).added).toEqual(["agent-pages"]);
+    expect(await readJson(hooksTarget.targetPath)).toEqual({
+      "other-tool": { Stop: [{ command: "other" }] },
+      "agent-pages": { Stop: [{ command: "guard" }] },
+    });
+
+    await writeTestFile(hooksTarget.sourcePath, "{}\n");
+    expect((await applyEntriesTarget(hooksTarget, statePath)).removed).toEqual(["agent-pages"]);
+    expect(await readJson(hooksTarget.targetPath)).toEqual({ "other-tool": { Stop: [{ command: "other" }] } });
+  });
 });

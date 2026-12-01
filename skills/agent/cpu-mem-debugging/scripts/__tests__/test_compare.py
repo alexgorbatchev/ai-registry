@@ -103,6 +103,32 @@ class TestCompareUnit(unittest.TestCase):
         self.assertIn("#1  old", text)
         self.assertIn("#4  old", text)
         self.assertIn("libvulkan.so", text)
+        self.assertIn("Growth", text)
+
+        # Bad shell quoting in --candidate raises MeasurementError (exit 2), not ValueError
+        with self.assertRaises(measure.MeasurementError):
+            compare.parse_candidate_spec("bad='unclosed")
+
+        # Absent mapping in 2 of 3 runs must pad with 0 -> median is 0, not 10_000_000
+        sparse = [
+            {
+                "memmap": {
+                    "categories": {"heap": {"rss_bytes": 10_000_000}},
+                    "top_mappings": [
+                        {
+                            "name": "transient",
+                            "category": "files",
+                            "rss_bytes": 10_000_000,
+                        }
+                    ],
+                }
+            },
+            {"memmap": {"categories": {}, "top_mappings": []}},
+            {"memmap": {"categories": {}, "top_mappings": []}},
+        ]
+        cats, maps = compare._extract_memmap_medians(sparse)
+        self.assertEqual(cats["heap"], 0.0)
+        self.assertEqual(maps[("transient", "files")], 0.0)
 
 
 class TestCompareIntegration(unittest.TestCase):

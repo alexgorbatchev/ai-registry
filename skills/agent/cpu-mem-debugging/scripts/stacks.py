@@ -15,18 +15,19 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
 from pathlib import Path
 from typing import Any
 
-PERF_HEADER_RE = re.compile(r"^(.+?)\s+(\d+)\s+([\d.]+):\s+(?:(\d+)\s+)?\S+:")
+PERF_HEADER_RE = re.compile(
+    r"^(.+?)\s+(?:\d+/)?(\d+)\s+(?:\[\d+\]\s+)?([\d.]+):\s+(?:(\d+)\s+)?\S+:"
+)
 SAMPLE_THREAD_RE = re.compile(r"^\s+(\d+)\s+Thread_(\d+)\s*(.*)$")
 SAMPLE_FRAME_RE = re.compile(r"^(\s+[+!:| ]*)(\d+)\s+(.+?)\s*$")
-SAMPLE_FRAME_DETAIL_RE = re.compile(
-    r"^(.*?)\s+\(in\s+([^)]+)\)(?:\s*\+\s*\d+)?(?:\s+\[0x[0-9a-fA-F]+\])?\s*$"
-)
+SAMPLE_FRAME_DETAIL_RE = re.compile(r"^(.*?)\s+\(in\s+([^)]+)\)(?:\s+.*)?$")
 HEX_IP_RE = re.compile(r"^[0-9a-fA-F]+\s+")
 
 
@@ -291,10 +292,21 @@ def analyze_tree(
     if under == 0:
         raise StackError(f"no sample contains {root!r}")
 
+    children_by_parent: dict[tuple[str, ...], list[tuple[str, ...]]] = (
+        collections.defaultdict(list)
+    )
+    for call in calls:
+        children_by_parent[call[:-1]].append(call)
+
     nodes: list[dict[str, Any]] = []
-    for call in sorted(calls, key=lambda c: (c[:-1], -calls[c])):
-        share_pct = calls[call] / under * 100.0
-        if share_pct >= min_pct:
+
+    def emit(parent: tuple[str, ...]) -> None:
+        for call in sorted(
+            children_by_parent.get(parent, ()), key=lambda c: (-calls[c], c[-1])
+        ):
+            share_pct = calls[call] / under * 100.0
+            if share_pct < min_pct:
+                continue
             nodes.append(
                 {
                     "depth": len(call),
@@ -303,6 +315,9 @@ def analyze_tree(
                     "weight": calls[call],
                 }
             )
+            emit(call)
+
+    emit(())
     return {
         "root": root,
         "under_share_pct": round(under / total * 100.0, 2) if total else 0.0,
@@ -510,6 +525,18 @@ def _capture_linux(
     data_path = Path(f"{out_prefix}.perf.data")
     stacks_path = Path(f"{out_prefix}.stacks.txt")
     data_path.parent.mkdir(parents=True, exist_ok=True)
+    # Remove any stale perf.data from an earlier run so a failed record never replays old data.
+    if data_path.exists():
+        try:
+            data_path.unlink()
+        except OSError:
+            if use_sudo:
+                subprocess.run(
+                    ["sudo", "-n", "rm", "-f", str(data_path)],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                )
 
     prefix = ["sudo", "-n"] if use_sudo else []
     rec_cmd = [
@@ -608,9 +635,19 @@ def run_capture(args: argparse.Namespace) -> int:
 
     out_prefix = Path(args.out)
 
-    def do_record(pid: int) -> Path:
-        if args.warmup > 0:
-            time.sleep(args.warmup)
+    def _sleep_warmup(check_alive: Any) -> None:
+        if args.warmup <= 0:
+            return
+        deadline = time.monotonic() + args.warmup
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return
+            time.sleep(min(0.2, remaining))
+            check_alive()
+
+    def do_record(pid: int, check_alive: Any) -> Path:
+        _sleep_warmup(check_alive)
         if sys.platform.startswith("linux"):
             return _capture_linux(
                 pid, args.duration, out_prefix, args.freq, args.unwinder, args.sudo
@@ -618,8 +655,20 @@ def run_capture(args: argparse.Namespace) -> int:
         return _capture_macos(pid, args.duration, out_prefix, args.sample_interval_ms)
 
     if args.pid is not None:
-        stacks_path = do_record(args.pid)
-        captured_pid = args.pid
+        target_pid = args.pid
+
+        def check_attached() -> None:
+            try:
+                os.kill(target_pid, 0)
+            except ProcessLookupError as exc:
+                raise StackError(
+                    f"attached process {target_pid} exited during warmup"
+                ) from exc
+            except PermissionError:
+                pass
+
+        stacks_path = do_record(target_pid, check_attached)
+        captured_pid = target_pid
     else:
         script_dir = str(Path(__file__).resolve().parent)
         if script_dir not in sys.path:
@@ -646,28 +695,47 @@ def run_capture(args: argparse.Namespace) -> int:
             with measure.TargetLauncher(cfg) as launcher:
                 launcher.wait_ready()
                 captured_pid = launcher.pid
-                stacks_path = do_record(launcher.pid)
+
+                def check_launched() -> None:
+                    if launcher.proc is not None and launcher.proc.poll() is not None:
+                        raise StackError(
+                            f"target exited with code {launcher.proc.returncode} during warmup\n"
+                            + launcher.read_log_tail()
+                        )
+
+                stacks_path = do_record(launcher.pid, check_launched)
         except measure.MeasurementError as exc:
             raise StackError(str(exc)) from exc
 
-    fmt, samples = load_samples(stacks_path)
+    raw_text = stacks_path.read_text(encoding="utf-8", errors="replace")
+    if not raw_text.strip():
+        fmt = "perf" if sys.platform.startswith("linux") else "sample"
+        samples: list[StackSample] = []
+    else:
+        fmt, samples = load_samples(stacks_path)
     threads = analyze_threads(samples)
+    total_count = sum(s.weight for s in samples) if fmt == "sample" else len(samples)
     payload = {
         "pid": captured_pid,
         "format": fmt,
         "stacks_file": str(stacks_path),
-        "total_samples": len(samples),
+        "total_samples": total_count,
         "threads": threads,
     }
     if args.json:
         print(json.dumps(payload, indent=2))
     else:
         print(
-            f"Captured {len(samples)} samples ({fmt}) for pid {captured_pid} -> {stacks_path}"
+            f"Captured {total_count} samples ({fmt}) for pid {captured_pid} -> {stacks_path}"
         )
         for row in threads[:20]:
+            count_label = (
+                f"samples={row['weight']:<6} (paths={row['samples']})"
+                if fmt == "sample"
+                else f"samples={row['samples']:<6}"
+            )
             print(
-                f"  tid={row['tid']:<8} {row['share_pct']:6.2f}%  samples={row['samples']:<6}  {row['comm']}"
+                f"  tid={row['tid']:<8} {row['share_pct']:6.2f}%  {count_label}  {row['comm']}"
             )
     return 0
 
@@ -690,7 +758,7 @@ def run_analyze(args: argparse.Namespace) -> int:
                 )
         return 0
 
-    _, all_samples = load_samples(args.file, fmt=args.format)
+    detected_fmt, all_samples = load_samples(args.file, fmt=args.format)
     selected = filter_thread(all_samples, getattr(args, "thread", None))
     if not selected:
         raise StackError("no samples matched file/thread filter")
@@ -701,8 +769,13 @@ def run_analyze(args: argparse.Namespace) -> int:
             print(json.dumps({"threads": rows}, indent=2))
         else:
             for row in rows:
+                count_label = (
+                    f"samples={row['weight']:<6} (paths={row['samples']})"
+                    if detected_fmt == "sample"
+                    else f"samples={row['samples']:<6}"
+                )
                 print(
-                    f"  tid={row['tid']:<8} {row['share_pct']:6.2f}%  samples={row['samples']:<6}  {row['comm']}"
+                    f"  tid={row['tid']:<8} {row['share_pct']:6.2f}%  {count_label}  {row['comm']}"
                 )
         return 0
 
@@ -935,6 +1008,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    def _handle_sig(signum: int, _frame: Any) -> None:
+        raise SystemExit(128 + signum)
+
+    signal.signal(signal.SIGINT, _handle_sig)
+    signal.signal(signal.SIGTERM, _handle_sig)
+
     parser = build_arg_parser()
     args = parser.parse_args(argv)
     try:

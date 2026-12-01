@@ -44,6 +44,41 @@ class TestSweepUnit(unittest.TestCase):
         with self.assertRaises(measure.MeasurementError):
             sweep.parse_metric_value("peak_rss_bytes", "bogus")
 
+    def test_render_template_preserves_shell_braces_and_hashes_build_cache(
+        self,
+    ) -> None:
+        rendered = sweep.render_template(
+            "DIR=${HOME}/bin && awk '{print $1}' && cp {worktree}/a {out_dir}/{short_rev}",
+            Path("/wt"),
+            "1234567890abcdef",
+            Path("/out"),
+            Path("/cache"),
+        )
+        self.assertEqual(
+            rendered,
+            "DIR=${HOME}/bin && awk '{print $1}' && cp /wt/a /out/1234567",
+        )
+        d1 = sweep.build_out_dir(Path("/cache"), "abc", "cargo build --release")
+        d2 = sweep.build_out_dir(
+            Path("/cache"), "abc", "cargo build --profile profiling"
+        )
+        self.assertNotEqual(d1, d2)
+
+    def test_bisect_rejects_wrong_platform_metric_upfront(self) -> None:
+        wrong_metric = (
+            "peak_footprint_bytes"
+            if sys.platform.startswith("linux")
+            else "peak_pss_bytes"
+        )
+        with self.assertRaises(sweep.FatalSweepError):
+            sweep._validate_sweep_env("plain", "echo hi", metric=wrong_metric)
+
+    def test_bisect_step_aborts_128_on_fatal_error(self) -> None:
+        tmp = fixtures.factory_temp_dir(self)
+        bad_cfg = tmp / "bad.json"
+        bad_cfg.write_text("{not valid json", encoding="utf-8")
+        self.assertEqual(sweep.run_bisect_step(str(bad_cfg)), 128)
+
 
 class TestSweepGitIntegration(unittest.TestCase):
     def _run_sweep(self, *args: str) -> subprocess.CompletedProcess[str]:

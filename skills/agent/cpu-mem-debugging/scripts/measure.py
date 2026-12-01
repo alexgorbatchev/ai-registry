@@ -122,8 +122,8 @@ class MemorySnapshot:
 class ThreadCPU:
     tid: int
     name: str
-    user_pct: float
-    system_pct: float
+    user_pct: float | None
+    system_pct: float | None
     total_pct: float
     pid: int | None = None
 
@@ -131,8 +131,10 @@ class ThreadCPU:
         out: dict[str, Any] = {
             "tid": self.tid,
             "name": self.name,
-            "user_pct": round(self.user_pct, 3),
-            "system_pct": round(self.system_pct, 3),
+            "user_pct": round(self.user_pct, 3) if self.user_pct is not None else None,
+            "system_pct": round(self.system_pct, 3)
+            if self.system_pct is not None
+            else None,
             "total_pct": round(self.total_pct, 3),
         }
         if self.pid is not None:
@@ -311,7 +313,7 @@ def parse_proc_status_memory(text: str) -> MemorySnapshot:
             continue
         key, rest = line.split(":", 1)
         key = key.strip()
-        if key not in ("VmRSS", "VmSwap", "RssAnon"):
+        if key not in ("VmRSS", "VmSwap"):
             continue
         parts = rest.strip().split()
         if parts and parts[0].isdigit():
@@ -322,7 +324,7 @@ def parse_proc_status_memory(text: str) -> MemorySnapshot:
     return MemorySnapshot(
         rss_bytes=values["VmRSS"],
         pss_bytes=None,
-        private_dirty_bytes=values.get("RssAnon"),
+        private_dirty_bytes=None,
         swap_bytes=values.get("VmSwap"),
     )
 
@@ -364,10 +366,12 @@ def classify_linux_mapping(
     if _is_linux_gpu_mapping(name, has_gpu_context):
         return "graphics"
     cleaned = name[:-10].strip() if name.endswith(" (deleted)") else name
-    if exe_path and (
-        cleaned == exe_path or os.path.basename(cleaned) == os.path.basename(exe_path)
-    ):
-        return "binary"
+    if exe_path:
+        exe_clean = (
+            exe_path[:-10].strip() if exe_path.endswith(" (deleted)") else exe_path
+        )
+        if cleaned == exe_clean:
+            return "binary"
     if ".so" in os.path.basename(cleaned):
         return "shared_libs"
     if cleaned.startswith("/dev/"):
@@ -506,37 +510,35 @@ class MacThreadRow:
     index: int
     cpu_pct: float
     cpu_seconds: float
-    command: str
 
 
 def parse_macos_ps_threads(text: str) -> list[MacThreadRow]:
-    """Parse macOS `ps -M -p <pid>` output into per-thread CPU rows."""
-    lines = [line for line in text.splitlines() if line.strip()]
-    if len(lines) < 2:
-        return []
-    header = lines[0].split()
-    try:
-        cpu_idx = header.index("%CPU")
-        time_idx = header.index("TIME")
-    except ValueError:
-        return []
+    """Parse macOS `ps -M -p <pid> -o %cpu=,time=` output into per-thread CPU rows."""
     rows: list[MacThreadRow] = []
-    for idx, line in enumerate(lines[1:]):
-        parts = line.split(None, len(header) - 1)
-        if len(parts) <= max(cpu_idx, time_idx):
+    for idx, line in enumerate(text.splitlines()):
+        parts = line.split()
+        if len(parts) < 2:
             continue
         try:
-            cpu_pct = float(parts[cpu_idx])
-            cpu_sec = parse_ps_time_seconds(parts[time_idx])
+            cpu_pct = float(parts[0])
+            cpu_sec = parse_ps_time_seconds(parts[1])
         except ValueError:
             continue
-        command = parts[-1] if len(parts) >= len(header) else f"thread-{idx}"
-        rows.append(
-            MacThreadRow(
-                index=idx, cpu_pct=cpu_pct, cpu_seconds=cpu_sec, command=command
-            )
-        )
+        rows.append(MacThreadRow(index=idx, cpu_pct=cpu_pct, cpu_seconds=cpu_sec))
     return rows
+
+
+def parse_macos_ps_time(text: str) -> float | None:
+    """Parse macOS `ps -p <pid> -o time=` single-process cumulative CPU seconds."""
+    for line in text.splitlines():
+        token = line.strip()
+        if not token:
+            continue
+        try:
+            return parse_ps_time_seconds(token)
+        except ValueError:
+            continue
+    return None
 
 
 def classify_macos_region(region_type: str) -> str:
@@ -604,8 +606,10 @@ def parse_macos_vmmap_summary(
             continue
         if "RESIDENT" in line:
             header_idx = i
-            after = line.split("REGION TYPE", 1)[1].strip().split()
-            col_names = [c.upper() for c in after]
+            after = line.split("REGION TYPE", 1)[1].strip()
+            # Collapse two-word single-line headers like "VIRTUAL SIZE", "RESIDENT SIZE", "DIRTY SIZE"
+            raw_cols = re.split(r"\s{2,}", after)
+            col_names = [c.strip().split()[0].upper() for c in raw_cols if c.strip()]
             break
         if i > 0 and "RESIDENT" in lines[i - 1]:
             header_idx = i
@@ -616,9 +620,11 @@ def parse_macos_vmmap_summary(
     mappings: list[MappingEntry] = []
 
     if header_idx is not None:
-        # Find separator line "===..."
+        # Find separator line ("===..." or "---...")
         start = header_idx + 1
-        while start < len(lines) and "===" not in lines[start]:
+        while start < len(lines) and not (
+            "===" in lines[start] or "---" in lines[start]
+        ):
             start += 1
         start += 1
         res_pos = col_names.index("RESIDENT") if "RESIDENT" in col_names else 1
@@ -627,7 +633,7 @@ def parse_macos_vmmap_summary(
 
         for line in lines[start:]:
             stripped = line.strip()
-            if not stripped or stripped.startswith("==="):
+            if not stripped or stripped.startswith(("===", "---")):
                 if mappings:
                     break
                 continue
@@ -666,38 +672,6 @@ def parse_macos_vmmap_summary(
         footprint_peak,
         MemMapSummary(categories=categories, top_mappings=mappings),
     )
-
-
-def parse_macos_footprint_json(text: str) -> tuple[int | None, MemMapSummary]:
-    """Parse macOS `footprint -j` JSON output for phys_footprint and categories."""
-    data = json.loads(text)
-    processes = data.get("processes", [])
-    if not processes:
-        return None, MemMapSummary(categories={}, top_mappings=[])
-    proc = processes[0]
-    footprint = proc.get("footprint")
-    footprint_bytes = int(footprint) if footprint is not None else None
-    categories: dict[str, dict[str, int]] = {}
-    mappings: list[MappingEntry] = []
-    for name, info in (proc.get("categories") or {}).items():
-        dirty = int(info.get("dirty", 0))
-        swapped = int(info.get("swapped", 0))
-        total = dirty + swapped
-        if total <= 0:
-            continue
-        cat_name = classify_macos_region(name)
-        cat = categories.setdefault(
-            cat_name, {"rss_bytes": 0, "private_dirty_bytes": 0}
-        )
-        cat["rss_bytes"] += total
-        cat["private_dirty_bytes"] += dirty
-        mappings.append(
-            MappingEntry(
-                name=name, category=cat_name, rss_bytes=total, private_dirty_bytes=dirty
-            )
-        )
-    mappings.sort(key=lambda item: (-item.rss_bytes, item.name))
-    return footprint_bytes, MemMapSummary(categories=categories, top_mappings=mappings)
 
 
 class LinuxProbe:
@@ -773,24 +747,29 @@ class LinuxProbe:
                 continue
         return threads
 
-    def read_switches(self, pid: int) -> tuple[int, int]:
+    def read_thread_switches(self, pid: int) -> dict[int, tuple[int, int]]:
         task_dir = self.proc_root / str(pid) / "task"
-        vol = nonvol = 0
+        switches: dict[int, tuple[int, int]] = {}
         try:
             entries = list(task_dir.iterdir())
         except OSError:
-            return 0, 0
+            return switches
         for entry in entries:
             if not entry.name.isdigit():
                 continue
             try:
-                v, nv = parse_proc_status_switches(
+                switches[int(entry.name)] = parse_proc_status_switches(
                     (entry / "status").read_text(encoding="utf-8", errors="replace")
                 )
-                vol += v
-                nonvol += nv
             except (OSError, ValueError):
                 continue
+        return switches
+
+    def read_switches(self, pid: int) -> tuple[int, int]:
+        vol = nonvol = 0
+        for v, nv in self.read_thread_switches(pid).values():
+            vol += v
+            nonvol += nv
         return vol, nonvol
 
     def read_memory(self, pid: int) -> MemorySnapshot:
@@ -912,7 +891,12 @@ class LinuxProbe:
 class MacOSProbe:
     """Read-only macOS process probe using ps and vmmap."""
 
-    def _run(self, cmd: list[str], timeout: float = 10.0) -> str | None:
+    def __init__(self) -> None:
+        self.last_vmmap_error: str | None = None
+
+    def _run_detail(
+        self, cmd: list[str], timeout: float = 10.0
+    ) -> tuple[str | None, str]:
         try:
             proc = subprocess.run(
                 cmd,
@@ -921,11 +905,18 @@ class MacOSProbe:
                 timeout=timeout,
                 check=False,
             )
-        except (OSError, subprocess.TimeoutExpired):
-            return None
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return None, str(exc)
         if proc.returncode != 0:
-            return None
-        return proc.stdout
+            err = (
+                proc.stderr.strip() or proc.stdout.strip() or f"exit {proc.returncode}"
+            )
+            return None, err
+        return proc.stdout, ""
+
+    def _run(self, cmd: list[str], timeout: float = 10.0) -> str | None:
+        out, _ = self._run_detail(cmd, timeout=timeout)
+        return out
 
     def is_alive(self, pid: int) -> bool:
         out = self._run(["ps", "-p", str(pid), "-o", "state="])
@@ -995,8 +986,14 @@ class MacOSProbe:
             len(pids),
         )
 
+    def read_process_cpu_seconds(self, pid: int) -> float | None:
+        out = self._run(["ps", "-p", str(pid), "-o", "time="])
+        if out is None:
+            return None
+        return parse_macos_ps_time(out)
+
     def read_threads(self, pid: int) -> list[MacThreadRow]:
-        out = self._run(["ps", "-M", "-p", str(pid)])
+        out = self._run(["ps", "-M", "-p", str(pid), "-o", "%cpu=,time="])
         if out is None:
             return []
         return parse_macos_ps_threads(out)
@@ -1004,8 +1001,9 @@ class MacOSProbe:
     def read_vmmap(
         self, pid: int
     ) -> tuple[int | None, int | None, MemMapSummary | None]:
-        out = self._run(["vmmap", "--summary", str(pid)], timeout=15.0)
+        out, err = self._run_detail(["vmmap", "--summary", str(pid)], timeout=15.0)
         if out is None:
+            self.last_vmmap_error = f"vmmap failed for pid {pid}: {err}"
             return None, None, None
         fp, fp_peak, summary = parse_macos_vmmap_summary(out)
         return fp, fp_peak, summary
@@ -1176,6 +1174,18 @@ class TargetLauncher:
         xvfb_bin = shutil.which("Xvfb")
         if not xvfb_bin:
             raise MeasurementError("--mode xvfb requires Xvfb on PATH")
+        assert self.temp_dir is not None
+        xvfb_log_path = Path(self.temp_dir) / "xvfb.log"
+        xvfb_err_fh = self._stack.enter_context(xvfb_log_path.open("wb"))
+
+        def read_xvfb_err() -> str:
+            try:
+                return xvfb_log_path.read_text(
+                    encoding="utf-8", errors="replace"
+                ).strip()
+            except OSError:
+                return ""
+
         if self.config.display is not None:
             self.display_str = f":{self.config.display}"
             self.xvfb_proc = subprocess.Popen(
@@ -1189,18 +1199,13 @@ class TargetLauncher:
                     "tcp",
                 ],
                 stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
+                stderr=xvfb_err_fh,
                 start_new_session=True,
             )
             time.sleep(0.5)
             if self.xvfb_proc.poll() is not None:
-                err = (
-                    self.xvfb_proc.stderr.read().decode("utf-8", errors="replace")
-                    if self.xvfb_proc.stderr
-                    else ""
-                )
                 raise MeasurementError(
-                    f"Xvfb failed to start on {self.display_str}: {err.strip()}"
+                    f"Xvfb failed to start on {self.display_str}: {read_xvfb_err()}"
                 )
             return
 
@@ -1218,7 +1223,7 @@ class TargetLauncher:
                     "tcp",
                 ],
                 stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
+                stderr=xvfb_err_fh,
                 pass_fds=(write_fd,),
                 start_new_session=True,
             )
@@ -1245,16 +1250,7 @@ class TargetLauncher:
 
         disp_num = buf.decode("ascii", errors="replace").strip()
         if not disp_num.isdigit() or self.xvfb_proc.poll() is not None:
-            err = ""
-            if self.xvfb_proc and self.xvfb_proc.stderr:
-                try:
-                    err = (
-                        self.xvfb_proc.stderr.read()
-                        .decode("utf-8", errors="replace")
-                        .strip()
-                    )
-                except OSError:
-                    pass
+            err = read_xvfb_err()
             raise MeasurementError(
                 f"Xvfb did not become ready: {err or 'no display number received'}"
             )
@@ -1278,7 +1274,7 @@ class TargetLauncher:
                 try:
                     self._log_fh.write(chunk)
                     self._log_fh.flush()
-                except OSError:
+                except (OSError, ValueError):
                     pass
 
     def start(self) -> None:
@@ -1345,31 +1341,41 @@ class TargetLauncher:
                     + self.read_log_tail()
                 )
             ready = True
+            remaining = max(0.1, deadline - time.monotonic())
             if self.config.ready_window:
-                check = subprocess.run(
-                    ["xwininfo", "-root", "-tree"],
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.DEVNULL,
-                    text=True,
-                    env=self._env,
-                    check=False,
-                )
-                if (
-                    check.returncode != 0
-                    or self.config.ready_window not in check.stdout
-                ):
+                try:
+                    check = subprocess.run(
+                        ["xwininfo", "-root", "-tree"],
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.DEVNULL,
+                        text=True,
+                        env=self._env,
+                        timeout=remaining,
+                        check=False,
+                    )
+                    if (
+                        check.returncode != 0
+                        or self.config.ready_window not in check.stdout
+                    ):
+                        ready = False
+                except subprocess.TimeoutExpired:
                     ready = False
             if ready and self.config.ready_cmd:
-                check = subprocess.run(
-                    self.config.ready_cmd,
-                    shell=True,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    env=self._env,
-                    cwd=self.config.cwd,
-                    check=False,
-                )
-                if check.returncode != 0:
+                remaining = max(0.1, deadline - time.monotonic())
+                try:
+                    check = subprocess.run(
+                        self.config.ready_cmd,
+                        shell=True,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        env=self._env,
+                        cwd=self.config.cwd,
+                        timeout=remaining,
+                        check=False,
+                    )
+                    if check.returncode != 0:
+                        ready = False
+                except subprocess.TimeoutExpired:
                     ready = False
             if ready:
                 return
@@ -1394,46 +1400,52 @@ class TargetLauncher:
             return ""
 
     def stop(self) -> None:
-        self._pty_stop.set()
-        if self.proc is not None:
-            if self.proc.poll() is None:
+        old_int = signal.getsignal(signal.SIGINT)
+        old_term = signal.getsignal(signal.SIGTERM)
+        is_main_thread = threading.current_thread() is threading.main_thread()
+        if is_main_thread:
+            signal.signal(signal.SIGINT, signal.SIG_IGN)
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        try:
+            self._pty_stop.set()
+            if self.proc is not None:
+                # Always signal the process group even if leader already exited,
+                # so helper children spawned by a crashing target are reaped too.
                 terminate_process_group(self.proc.pid, proc=self.proc)
-            try:
-                self.proc.wait(timeout=2.0)
-            except subprocess.TimeoutExpired:
-                pass
-            self.proc = None
-
-        if self._pty_master is not None:
-            try:
-                os.close(self._pty_master)
-            except OSError:
-                pass
-            self._pty_master = None
-        if self._pty_thread is not None:
-            self._pty_thread.join(timeout=1.0)
-            self._pty_thread = None
-
-        if self.xvfb_proc is not None:
-            if self.xvfb_proc.poll() is None:
-                terminate_process_group(self.xvfb_proc.pid, proc=self.xvfb_proc)
-            try:
-                self.xvfb_proc.wait(timeout=2.0)
-            except subprocess.TimeoutExpired:
-                pass
-            if self.xvfb_proc.stderr:
                 try:
-                    self.xvfb_proc.stderr.close()
+                    self.proc.wait(timeout=2.0)
+                except subprocess.TimeoutExpired:
+                    pass
+                self.proc = None
+
+            if self._pty_thread is not None:
+                self._pty_thread.join(timeout=1.0)
+                self._pty_thread = None
+            if self._pty_master is not None:
+                try:
+                    os.close(self._pty_master)
                 except OSError:
                     pass
-            self.xvfb_proc = None
+                self._pty_master = None
 
-        self._stack.close()
-        self._log_fh = None
+            if self.xvfb_proc is not None:
+                terminate_process_group(self.xvfb_proc.pid, proc=self.xvfb_proc)
+                try:
+                    self.xvfb_proc.wait(timeout=2.0)
+                except subprocess.TimeoutExpired:
+                    pass
+                self.xvfb_proc = None
 
-        if self.temp_dir and os.path.exists(self.temp_dir):
-            shutil.rmtree(self.temp_dir, ignore_errors=True)
-            self.temp_dir = None
+            self._stack.close()
+            self._log_fh = None
+
+            if self.temp_dir and os.path.exists(self.temp_dir):
+                shutil.rmtree(self.temp_dir, ignore_errors=True)
+                self.temp_dir = None
+        finally:
+            if is_main_thread:
+                signal.signal(signal.SIGINT, old_int)
+                signal.signal(signal.SIGTERM, old_term)
 
 
 def collect_host_context(visible_procs: int | None) -> dict[str, Any]:
@@ -1498,8 +1510,11 @@ def evaluate_gates(report: dict[str, Any], gates: GateConfig) -> list[dict[str, 
     if gates.max_footprint_bytes is not None:
         actual = mem.get("peak_footprint_bytes")
         if actual is None:
+            detail = report.get("memmap_error")
+            suffix = f" ({detail})" if detail else ""
             raise MeasurementError(
                 "--max-footprint requested, but physical footprint is unavailable on this platform/process"
+                + suffix
             )
         passed = actual <= gates.max_footprint_bytes
         checks.append(
@@ -1569,14 +1584,16 @@ def _measure_linux(
         raise MeasurementError(f"process {pid} exited during warmup")
 
     def snapshot_cpu_tree() -> tuple[
-        dict[int, ProcStat], dict[tuple[int, int], ProcStat], tuple[int, int]
+        dict[int, ProcStat],
+        dict[tuple[int, int], ProcStat],
+        dict[tuple[int, int], tuple[int, int]],
     ]:
         pids = [pid]
         if config.include_children:
             pids.extend(probe.list_descendants(pid))
         proc_stats: dict[int, ProcStat] = {}
         thread_stats: dict[tuple[int, int], ProcStat] = {}
-        vol_total = nonvol_total = 0
+        thread_sw: dict[tuple[int, int], tuple[int, int]] = {}
         for idx, p in enumerate(pids):
             try:
                 proc_stats[p] = probe.read_stat(p)
@@ -1586,10 +1603,9 @@ def _measure_linux(
                 continue
             for tid, tst in probe.read_threads(p).items():
                 thread_stats[(p, tid)] = tst
-            v, nv = probe.read_switches(p)
-            vol_total += v
-            nonvol_total += nv
-        return proc_stats, thread_stats, (vol_total, nonvol_total)
+            for tid, sw in probe.read_thread_switches(p).items():
+                thread_sw[(p, tid)] = sw
+        return proc_stats, thread_stats, thread_sw
 
     start_procs, start_threads, start_sw = snapshot_cpu_tree()
     t_start = time.monotonic()
@@ -1625,22 +1641,19 @@ def _measure_linux(
     end_procs, end_threads, end_sw = snapshot_cpu_tree()
 
     # Compute CPU ticks across root (and descendants when requested).
-    user_ticks = 0
-    sys_ticks = 0
-    for p, end_st in end_procs.items():
-        start_st = start_procs.get(p)
-        if start_st is not None:
-            user_ticks += max(0, end_st.utime - start_st.utime)
-            sys_ticks += max(0, end_st.stime - start_st.stime)
-            if config.include_children:
-                user_ticks += max(0, end_st.cutime - start_st.cutime)
-                sys_ticks += max(0, end_st.cstime - start_st.cstime)
-        else:
-            user_ticks += end_st.utime
-            sys_ticks += end_st.stime
-            if config.include_children:
-                user_ticks += end_st.cutime
-                sys_ticks += end_st.cstime
+    # Subtracting total start (utime+cutime) from total end (utime+cutime) cancels
+    # pre-window warmup CPU when a child alive at start exits and is reaped into
+    # its parent's cutime during the measurement window.
+    if config.include_children:
+        start_u = sum(st.utime + st.cutime for st in start_procs.values())
+        end_u = sum(st.utime + st.cutime for st in end_procs.values())
+        start_s = sum(st.stime + st.cstime for st in start_procs.values())
+        end_s = sum(st.stime + st.cstime for st in end_procs.values())
+        user_ticks = max(0, end_u - start_u)
+        sys_ticks = max(0, end_s - start_s)
+    else:
+        user_ticks = max(0, end_procs[pid].utime - start_procs[pid].utime)
+        sys_ticks = max(0, end_procs[pid].stime - start_procs[pid].stime)
 
     scale = 100.0 / (probe.clk_tck * elapsed)
     user_pct = user_ticks * scale
@@ -1667,8 +1680,12 @@ def _measure_linux(
             )
     threads.sort(key=lambda t: (-t.total_pct, t.tid))
 
-    vol_delta = max(0, end_sw[0] - start_sw[0])
-    nonvol_delta = max(0, end_sw[1] - start_sw[1])
+    vol_delta = 0
+    nonvol_delta = 0
+    for key, (ev, env) in end_sw.items():
+        sv, snv = start_sw.get(key, (0, 0))
+        vol_delta += max(0, ev - sv)
+        nonvol_delta += max(0, env - snv)
 
     memmap = probe.read_memmap(pid, config.include_children) if config.memmap else None
     host = collect_host_context(probe.visible_process_count())
@@ -1725,11 +1742,16 @@ def _measure_macos(
     if not probe.is_alive(pid):
         raise MeasurementError(f"process {pid} exited during warmup")
 
-    def snapshot_threads() -> dict[int, list[MacThreadRow]]:
+    def snapshot_cpu() -> dict[int, float]:
         pids, _ = probe.list_tree_pids(pid, config.include_children)
-        return {p: probe.read_threads(p) for p in pids}
+        totals: dict[int, float] = {}
+        for p in pids:
+            sec = probe.read_process_cpu_seconds(p)
+            if sec is not None:
+                totals[p] = sec
+        return totals
 
-    start_threads_by_pid = snapshot_threads()
+    start_cpu_by_pid = snapshot_cpu()
     t_start = time.monotonic()
 
     rss_samples: list[int] = []
@@ -1762,34 +1784,31 @@ def _measure_macos(
 
     t_end = time.monotonic()
     elapsed = max(t_end - t_start, 1e-6)
-    end_threads_by_pid = snapshot_threads()
+    end_cpu_by_pid = snapshot_cpu()
 
     total_cpu_sec = 0.0
+    for p, end_sec in end_cpu_by_pid.items():
+        total_cpu_sec += max(0.0, end_sec - start_cpu_by_pid.get(p, 0.0))
+    total_pct = (total_cpu_sec / elapsed) * 100.0
+
     threads: list[ThreadCPU] = []
     thread_count = 0
-    for p, end_rows in end_threads_by_pid.items():
+    for p in end_cpu_by_pid:
+        end_rows = probe.read_threads(p)
         thread_count += len(end_rows)
-        start_rows = start_threads_by_pid.get(p, [])
-        start_sum = sum(r.cpu_seconds for r in start_rows)
-        end_sum = sum(r.cpu_seconds for r in end_rows)
-        total_cpu_sec += max(0.0, end_sum - start_sum)
-        for idx, row in enumerate(end_rows):
-            base_sec = start_rows[idx].cpu_seconds if idx < len(start_rows) else 0.0
-            delta = max(0.0, row.cpu_seconds - base_sec)
-            pct = (delta / elapsed) * 100.0
-            if pct > 0:
+        for row in end_rows:
+            if row.cpu_pct > 0:
                 threads.append(
                     ThreadCPU(
-                        tid=idx,
-                        name=f"{os.path.basename(row.command)}#{idx}",
-                        user_pct=pct,
-                        system_pct=0.0,
-                        total_pct=pct,
+                        tid=row.index,
+                        name=f"thread#{row.index}",
+                        user_pct=None,
+                        system_pct=None,
+                        total_pct=row.cpu_pct,
                         pid=p if config.include_children else None,
                     )
                 )
     threads.sort(key=lambda t: (-t.total_pct, t.tid))
-    total_pct = (total_cpu_sec / elapsed) * 100.0
 
     # End-of-window vmmap for footprint + optional memmap (avoids task_suspend during sampling).
     end_fp, end_fp_peak, memmap_summary = probe.read_memmap(
@@ -1826,7 +1845,7 @@ def _measure_macos(
         "end_footprint_bytes": end_fp,
     }
 
-    return {
+    report: dict[str, Any] = {
         "version": SCRIPT_VERSION,
         "pid": pid,
         "include_children": config.include_children,
@@ -1849,6 +1868,11 @@ def _measure_macos(
         else None,
         "host": host,
     }
+    if probe.last_vmmap_error and (
+        config.memmap or config.gates.max_footprint_bytes is not None
+    ):
+        report["memmap_error"] = probe.last_vmmap_error
+    return report
 
 
 def validate_config(config: MeasureConfig) -> None:
@@ -1892,16 +1916,19 @@ def measure_target(config: MeasureConfig) -> tuple[dict[str, Any], int]:
 
     if config.pid is not None:
         target_pid = config.pid
+        live_probe: Any = (
+            LinuxProbe() if sys.platform.startswith("linux") else MacOSProbe()
+        )
 
         def check_attached() -> None:
-            try:
-                os.kill(target_pid, 0)
-            except ProcessLookupError as exc:
-                raise MeasurementError(f"attached process {target_pid} exited") from exc
-            except PermissionError:
-                pass
+            if not live_probe.is_alive(target_pid):
+                raise MeasurementError(f"attached process {target_pid} exited")
 
-        report = run_probe(target_pid, check_attached)
+        report = (
+            _measure_linux(target_pid, config, check_attached, probe=live_probe)
+            if sys.platform.startswith("linux")
+            else _measure_macos(target_pid, config, check_attached, probe=live_probe)
+        )
         report["target"] = {"type": "pid", "pid": target_pid}
     else:
         with TargetLauncher(config) as launcher:
@@ -1983,10 +2010,17 @@ def format_human_report(
         lines.append("Top threads:")
         for t in threads[:top_threads]:
             pid_suffix = f" [pid {t['pid']}]" if "pid" in t else ""
-            lines.append(
-                f"  {t['name']:<24} tid={t['tid']:<8} {t['total_pct']:6.2f}% "
-                f"(user {t['user_pct']:5.2f}%, sys {t['system_pct']:5.2f}%){pid_suffix}"
+            split_str = (
+                f" (user {t['user_pct']:5.2f}%, sys {t['system_pct']:5.2f}%)"
+                if t.get("user_pct") is not None and t.get("system_pct") is not None
+                else ""
             )
+            lines.append(
+                f"  {t['name']:<24} tid={t['tid']:<8} {t['total_pct']:6.2f}%{split_str}{pid_suffix}"
+            )
+
+    if report.get("memmap_error") and not report.get("memmap"):
+        lines.append(f"Memory map unavailable: {report['memmap_error']}")
 
     memmap = report.get("memmap")
     if memmap:
@@ -2136,6 +2170,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
         description="Measure process CPU and memory on Linux/macOS and optionally enforce CI gates.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
+            "Exit codes:\n"
+            "  0  Measurement succeeded and all configured gates passed.\n"
+            "  1  Measurement succeeded and one or more gates failed.\n"
+            "  2  Invalid args, unsupported platform, crash, readiness timeout, or unreadable metric.\n\n"
             "Examples:\n"
             "  measure.py --warmup 60 --duration 40 --mode xvfb --max-rss 100MB -- ./app\n"
             "  measure.py --pid 12345 --warmup 0 --duration 15 --memmap\n"

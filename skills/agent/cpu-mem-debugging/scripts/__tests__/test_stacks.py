@@ -47,6 +47,18 @@ class TestStacksAnalysis(unittest.TestCase):
             main_samples, root="event_loop", depth=4, min_pct=1.0
         )
         self.assertAlmostEqual(tree["under_share_pct"], 100.0)
+        # Verify strict DFS parent-child ordering (children of render_frame appear directly under it,
+        # never below later depth-1 siblings like epoll_pwait).
+        self.assertEqual(
+            [(n["depth"], n["symbol"]) for n in tree["nodes"]],
+            [
+                (1, "render_frame"),
+                (2, "paint_scene"),
+                (2, "layout_node"),
+                (1, "__vdso_clock_gettime"),
+                (1, "epoll_pwait"),
+            ],
+        )
         symbols = {n["symbol"]: n["share_of_root_pct"] for n in tree["nodes"]}
         self.assertAlmostEqual(symbols["render_frame"], round(300 / 450 * 100, 2))
         self.assertAlmostEqual(symbols["paint_scene"], round(200 / 450 * 100, 2))
@@ -109,6 +121,29 @@ class TestStacksAnalysis(unittest.TestCase):
         # macOS sample lacks per-sample timestamps -> bursts must report clean error
         with self.assertRaises(stacks.StackError):
             stacks.analyze_bursts(main_samples)
+
+    def test_perf_cpu_column_pid_tid_and_macos_debug_frames(self) -> None:
+        perf_with_cpu = (
+            "myapp 900/901 [003] 10.500000: 1000 cycles:P:\n"
+            "\t 7f0001 hot_fn+0x10 (/bin/myapp)\n"
+        )
+        self.assertEqual(stacks.detect_format(perf_with_cpu), "perf")
+        parsed = stacks.parse_perf_script(perf_with_cpu)
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0].tid, "901")
+        self.assertEqual(parsed[0].weight, 1000)
+
+        mac_debug = (
+            "Call graph:\n"
+            "    100 Thread_42: main\n"
+            "    + 60 render_frame  (in myapp) + 84  [0x1045a1880]  render.rs:120\n"
+            "    + 40 ???  (in Remote Buddy)  load address 0x1000 + 0x1315  [0x2315]\n"
+        )
+        mac_samples = stacks.parse_macos_sample(mac_debug)
+        self.assertEqual(mac_samples[0].frames[0], "render_frame (myapp)")
+        self.assertEqual(mac_samples[1].frames[0], "??? (Remote Buddy)")
+        self.assertEqual(stacks.file_of_frame(mac_samples[0].frames[0]), "myapp")
+        self.assertEqual(stacks.file_of_frame(mac_samples[1].frames[0]), "Remote Buddy")
 
     def test_cli_analyze_subcommands_json(self) -> None:
         tmp = fixtures.factory_temp_dir(self)

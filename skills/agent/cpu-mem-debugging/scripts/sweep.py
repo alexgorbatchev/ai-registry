@@ -11,14 +11,18 @@ tree and uncommitted changes are never modified.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import re
 import shlex
 import shutil
+import signal
 import statistics
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +45,24 @@ FIRST_BAD_RE = re.compile(
     r"^([0-9a-f]{40})\s+is the first '?bad'? commit", re.MULTILINE
 )
 CANDIDATE_SHA_RE = re.compile(r"^\s*([0-9a-f]{40})\s*$", re.MULTILINE)
+
+
+class FatalSweepError(measure.MeasurementError):
+    """Non-skippable configuration or environment error (aborts git bisect with 128)."""
+
+
+def _c_locale_env() -> dict[str, str]:
+    env = dict(os.environ)
+    env["LC_ALL"] = "C"
+    return env
+
+
+def build_out_dir(cache_dir: Path, sha: str, build_cmd: str | None) -> Path:
+    """Return a cache directory keyed by both commit SHA and build command."""
+    if not build_cmd:
+        return cache_dir / "builds" / sha
+    digest = hashlib.sha256(build_cmd.encode("utf-8")).hexdigest()[:12]
+    return cache_dir / "builds" / f"{sha}-{digest}"
 
 
 def parse_ambiguous_candidates(bisect_output: str) -> list[str]:
@@ -158,6 +180,7 @@ def _git(
         ["git", "-C", str(repo), *args],
         capture_output=True,
         text=True,
+        env=_c_locale_env(),
         check=False,
     )
     if check and proc.returncode != 0:
@@ -186,13 +209,19 @@ def commit_info(repo: Path, rev: str) -> dict[str, str]:
 def render_template(
     template: str, worktree: Path, sha: str, out_dir: Path, cache_dir: Path
 ) -> str:
-    return template.format(
-        worktree=str(worktree),
-        rev=sha,
-        short_rev=sha[:7],
-        out_dir=str(out_dir),
-        cache_dir=str(cache_dir),
+    """Replace only the five literal placeholders, leaving shell ${VAR} and {} untouched."""
+    replacements = (
+        ("{worktree}", str(worktree)),
+        ("{rev}", sha),
+        ("{short_rev}", sha[:7]),
+        ("{out_dir}", str(out_dir)),
+        ("{cache_dir}", str(cache_dir)),
     )
+    result = template
+    for token, value in replacements:
+        if token in result:
+            result = result.replace(token, value)
+    return result
 
 
 class IsolatedWorktree:
@@ -221,19 +250,30 @@ class IsolatedWorktree:
     def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
         if self.keep:
             return
-        if self.worktree_path is not None:
-            _git(self.worktree_path, "bisect", "reset", check=False)
-            _git(
-                self.repo,
-                "worktree",
-                "remove",
-                "--force",
-                str(self.worktree_path),
-                check=False,
-            )
-            _git(self.repo, "worktree", "prune", check=False)
-        if self.root_dir is not None and self.root_dir.exists():
-            shutil.rmtree(self.root_dir, ignore_errors=True)
+        old_int = signal.getsignal(signal.SIGINT)
+        old_term = signal.getsignal(signal.SIGTERM)
+        is_main = threading.current_thread() is threading.main_thread()
+        if is_main:
+            signal.signal(signal.SIGINT, signal.SIG_IGN)
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        try:
+            if self.worktree_path is not None:
+                _git(self.worktree_path, "bisect", "reset", check=False)
+                _git(
+                    self.repo,
+                    "worktree",
+                    "remove",
+                    "--force",
+                    str(self.worktree_path),
+                    check=False,
+                )
+                _git(self.repo, "worktree", "prune", check=False)
+            if self.root_dir is not None and self.root_dir.exists():
+                shutil.rmtree(self.root_dir, ignore_errors=True)
+        finally:
+            if is_main:
+                signal.signal(signal.SIGINT, old_int)
+                signal.signal(signal.SIGTERM, old_term)
 
 
 def build_revision(
@@ -259,26 +299,30 @@ def build_revision(
         marker.unlink(missing_ok=True)
 
     rendered = render_template(build_cmd, worktree, sha, out_dir, cache_dir)
+    proc = subprocess.Popen(
+        rendered,
+        shell=True,
+        cwd=str(worktree),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        start_new_session=True,
+    )
     try:
-        proc = subprocess.run(
-            rendered,
-            shell=True,
-            cwd=str(worktree),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
-    except subprocess.TimeoutExpired as exc:
-        out_text = exc.stdout if isinstance(exc.stdout, str) else ""
+        stdout_text, _ = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        measure.terminate_process_group(proc.pid, proc=proc)
+        try:
+            stdout_text, _ = proc.communicate(timeout=2.0)
+        except subprocess.TimeoutExpired:
+            stdout_text = ""
         log_path.write_text(
-            f"$ {rendered}\nTIMEOUT after {timeout}s\n{out_text}", encoding="utf-8"
+            f"$ {rendered}\nTIMEOUT after {timeout}s\n{stdout_text}", encoding="utf-8"
         )
         return False, f"build timed out after {timeout:.0f}s (log: {log_path})"
 
     log_path.write_text(
-        f"$ {rendered}\nexit={proc.returncode}\n{proc.stdout}", encoding="utf-8"
+        f"$ {rendered}\nexit={proc.returncode}\n{stdout_text}", encoding="utf-8"
     )
     if proc.returncode != 0:
         return False, f"build exited {proc.returncode} (log: {log_path})"
@@ -295,9 +339,12 @@ def measure_revision(
     measure_opts: dict[str, Any],
 ) -> dict[str, Any]:
     rendered = render_template(run_cmd, worktree, sha, out_dir, cache_dir)
-    cmd = shlex.split(rendered)
+    try:
+        cmd = shlex.split(rendered)
+    except ValueError as exc:
+        raise FatalSweepError(f"invalid shell quoting in --run-cmd: {exc}") from exc
     if not cmd:
-        raise measure.MeasurementError("--run-cmd expanded to an empty command")
+        raise FatalSweepError("--run-cmd expanded to an empty command")
     cfg = measure.MeasureConfig(
         command=cmd,
         mode=measure_opts["mode"],
@@ -410,7 +457,7 @@ def run_series(args: argparse.Namespace) -> int:
                 _git(worktree, "checkout", "--force", sha)
                 if args.clean_between:
                     _git(worktree, "clean", "-fdx", check=False)
-                out_dir = cache_dir / "builds" / sha
+                out_dir = build_out_dir(cache_dir, sha, args.build_cmd)
                 log_path = artifacts_dir / "logs" / f"{sha[:7]}.build.log"
                 ok, msg = build_revision(
                     worktree=worktree,
@@ -522,8 +569,13 @@ def run_series(args: argparse.Namespace) -> int:
         )
         for row in summary_rows:
             if row["status"] != "ok":
+                reason = (
+                    row["errors"][0]
+                    if row["status"] == "measure_failed" and row["errors"]
+                    else row["build_message"]
+                )
                 print(
-                    f"  {row['short_sha']}  {row['status']:<14}  {row['subject']} ({row['build_message']})"
+                    f"  {row['short_sha']}  {row['status']:<14}  {row['subject']} ({reason})"
                 )
                 continue
             extra = ""
@@ -538,108 +590,148 @@ def run_series(args: argparse.Namespace) -> int:
                 f"RSS {measure.format_bytes(row['median_peak_rss_bytes'])}{extra}  "
                 f"({row['runs_ok']} runs)  {row['subject']}"
             )
-    return 0
+    return 0 if any(row["status"] == "ok" for row in summary_rows) else 2
+
+
+def _validate_sweep_env(mode: str, run_cmd: str, metric: str | None = None) -> None:
+    if mode == "xvfb":
+        if not sys.platform.startswith("linux"):
+            raise FatalSweepError("--mode xvfb is only supported on Linux")
+        if not shutil.which("Xvfb"):
+            raise FatalSweepError("--mode xvfb requires Xvfb on PATH")
+    if metric == "peak_pss_bytes" and not sys.platform.startswith("linux"):
+        raise FatalSweepError("--metric peak_pss_bytes is only available on Linux")
+    if metric == "peak_footprint_bytes" and sys.platform != "darwin":
+        raise FatalSweepError(
+            "--metric peak_footprint_bytes is only available on macOS"
+        )
+    sample_rendered = render_template(
+        run_cmd, Path("/w"), "0" * 40, Path("/o"), Path("/c")
+    )
+    try:
+        tokens = shlex.split(sample_rendered)
+    except ValueError as exc:
+        raise FatalSweepError(f"invalid shell quoting in --run-cmd: {exc}") from exc
+    if not tokens:
+        raise FatalSweepError("--run-cmd cannot be empty")
 
 
 def run_bisect_step(config_path: str) -> int:
-    """Internal entrypoint invoked by `git bisect run`. Exits 0 (good), 1 (bad), 125 (skip)."""
-    cfg = json.loads(Path(config_path).read_text(encoding="utf-8"))
-    worktree = Path(cfg["worktree"])
-    cache_dir = Path(cfg["cache_dir"])
-    artifacts_dir = Path(cfg["artifacts_dir"])
-    steps_log = Path(cfg["steps_log"])
-    metric = cfg["metric"]
-    threshold = float(cfg["threshold"])
-    direction = cfg["direction"]
-    repeats = int(cfg["repeats"])
-    agg = cfg["agg"]
-    use_cache = bool(cfg["use_cache"])
+    """Internal entrypoint invoked by `git bisect run`.
 
-    meta = commit_info(worktree, "HEAD")
-    sha = meta["sha"]
-    if cfg.get("clean_between"):
-        _git(worktree, "clean", "-fdx", check=False)
+    Exits 0 (good), 1 (bad), 125 (skip build/runtime failure), or 128 (abort bisect
+    on fatal config/platform/unexpected errors so git never mislabels a commit bad).
+    """
+    try:
+        cfg = json.loads(Path(config_path).read_text(encoding="utf-8"))
+        worktree = Path(cfg["worktree"])
+        cache_dir = Path(cfg["cache_dir"])
+        artifacts_dir = Path(cfg["artifacts_dir"])
+        steps_log = Path(cfg["steps_log"])
+        metric = cfg["metric"]
+        threshold = float(cfg["threshold"])
+        direction = cfg["direction"]
+        repeats = int(cfg["repeats"])
+        agg = cfg["agg"]
+        use_cache = bool(cfg["use_cache"])
 
-    out_dir = cache_dir / "builds" / sha
-    log_path = artifacts_dir / "logs" / f"{sha[:7]}.build.log"
-    ok, build_msg = build_revision(
-        worktree=worktree,
-        sha=sha,
-        build_cmd=cfg["build_cmd"],
-        out_dir=out_dir,
-        cache_dir=cache_dir,
-        log_path=log_path,
-        timeout=float(cfg["build_timeout"]),
-        use_cache=use_cache,
-    )
+        meta = commit_info(worktree, "HEAD")
+        sha = meta["sha"]
+        if cfg.get("clean_between"):
+            _git(worktree, "clean", "-fdx", check=False)
 
-    def record(entry: dict[str, Any]) -> None:
-        with open(steps_log, "a", encoding="utf-8") as fh:
-            fh.write(json.dumps(entry) + "\n")
-
-    if not ok:
-        record(
-            {**meta, "verdict": "skip", "reason": "build_failed", "detail": build_msg}
+        out_dir = build_out_dir(cache_dir, sha, cfg["build_cmd"])
+        log_path = artifacts_dir / "logs" / f"{sha[:7]}.build.log"
+        ok, build_msg = build_revision(
+            worktree=worktree,
+            sha=sha,
+            build_cmd=cfg["build_cmd"],
+            out_dir=out_dir,
+            cache_dir=cache_dir,
+            log_path=log_path,
+            timeout=float(cfg["build_timeout"]),
+            use_cache=use_cache,
         )
-        print(
-            f"[bisect] {meta['short_sha']} SKIP (build failed): {meta['subject']}",
-            file=sys.stderr,
-        )
-        return 125
 
-    values: list[float] = []
-    reports: list[dict[str, Any]] = []
-    for _ in range(repeats):
-        try:
-            rep = measure_revision(
-                worktree=worktree,
-                sha=sha,
-                run_cmd=cfg["run_cmd"],
-                out_dir=out_dir,
-                cache_dir=cache_dir,
-                measure_opts=cfg["measure_opts"],
-            )
-            val = extract_metric(rep, metric)
-        except measure.MeasurementError as exc:
+        def record(entry: dict[str, Any]) -> None:
+            with open(steps_log, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(entry) + "\n")
+
+        if not ok:
             record(
                 {
                     **meta,
                     "verdict": "skip",
-                    "reason": "measure_failed",
-                    "detail": str(exc),
+                    "reason": "build_failed",
+                    "detail": build_msg,
                 }
             )
             print(
-                f"[bisect] {meta['short_sha']} SKIP (measure failed: {exc}): {meta['subject']}",
+                f"[bisect] {meta['short_sha']} SKIP (build failed): {meta['subject']}",
                 file=sys.stderr,
             )
             return 125
-        values.append(val)
-        reports.append(rep)
 
-    agg_val = aggregate_values(values, agg)
-    verdict = classify_metric(agg_val, threshold, direction)
-    record(
-        {
-            **meta,
-            "verdict": verdict,
-            "metric": metric,
-            "values": values,
-            "aggregated": agg_val,
-            "threshold": threshold,
-            "reports": reports,
-        }
-    )
-    print(
-        f"[bisect] {meta['short_sha']} {verdict.upper()} "
-        f"{metric}={format_metric_value(metric, agg_val)} "
-        f"(threshold {format_metric_value(metric, threshold)}): {meta['subject']}",
-        file=sys.stderr,
-    )
-    return 0 if verdict == "good" else 1
+        values: list[float] = []
+        reports: list[dict[str, Any]] = []
+        for _ in range(repeats):
+            try:
+                rep = measure_revision(
+                    worktree=worktree,
+                    sha=sha,
+                    run_cmd=cfg["run_cmd"],
+                    out_dir=out_dir,
+                    cache_dir=cache_dir,
+                    measure_opts=cfg["measure_opts"],
+                )
+                val = extract_metric(rep, metric)
+            except FatalSweepError as exc:
+                print(f"[bisect] ABORT: {exc}", file=sys.stderr)
+                return 128
+            except measure.MeasurementError as exc:
+                record(
+                    {
+                        **meta,
+                        "verdict": "skip",
+                        "reason": "measure_failed",
+                        "detail": str(exc),
+                    }
+                )
+                print(
+                    f"[bisect] {meta['short_sha']} SKIP (measure failed: {exc}): {meta['subject']}",
+                    file=sys.stderr,
+                )
+                return 125
+            values.append(val)
+            reports.append(rep)
+
+        agg_val = aggregate_values(values, agg)
+        verdict = classify_metric(agg_val, threshold, direction)
+        record(
+            {
+                **meta,
+                "verdict": verdict,
+                "metric": metric,
+                "values": values,
+                "aggregated": agg_val,
+                "threshold": threshold,
+                "reports": reports,
+            }
+        )
+        print(
+            f"[bisect] {meta['short_sha']} {verdict.upper()} "
+            f"{metric}={format_metric_value(metric, agg_val)} "
+            f"(threshold {format_metric_value(metric, threshold)}): {meta['subject']}",
+            file=sys.stderr,
+        )
+        return 0 if verdict == "good" else 1
+    except Exception as exc:  # noqa: BLE001 - git bisect treats exit 1 as BAD; must abort with 128
+        print(f"[bisect] ABORT (unexpected error): {exc}", file=sys.stderr)
+        return 128
 
 
 def run_bisect(args: argparse.Namespace) -> int:
+    _validate_sweep_env(args.mode, args.run_cmd, metric=args.metric)
     repo = resolve_repo_root(args.repo)
     good_sha = _git(repo, "rev-parse", f"{args.good}^{{commit}}").stdout.strip()
     bad_sha = _git(repo, "rev-parse", f"{args.bad}^{{commit}}").stdout.strip()
@@ -683,7 +775,7 @@ def run_bisect(args: argparse.Namespace) -> int:
             if args.threshold is not None:
                 threshold = parse_metric_value(args.metric, args.threshold)
             else:
-                out_dir = cache_dir / "builds" / good_sha
+                out_dir = build_out_dir(cache_dir, good_sha, args.build_cmd)
                 log_path = artifacts_dir / "logs" / f"{good_sha[:7]}.baseline.build.log"
                 ok, msg = build_revision(
                     worktree=worktree,
@@ -763,6 +855,7 @@ def run_bisect(args: argparse.Namespace) -> int:
                     ],
                     capture_output=True,
                     text=True,
+                    env=_c_locale_env(),
                     check=False,
                 )
                 bisect_stdout = start_proc.stdout + "\n" + run_proc.stdout
@@ -935,7 +1028,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
 
     bisect = sub.add_parser(
-        "bisect", help="Automate git bisect to isolate the first regressing commit."
+        "bisect",
+        help="Automate git bisect to isolate the first regressing commit.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Bisect step exit semantics:\n"
+            "  0    Good (metric within threshold)\n"
+            "  1    Bad (metric crossed threshold)\n"
+            "  125  Skip (commit failed to build, launch, or become ready)\n"
+            "  128  Abort (fatal config or platform error)\n"
+        ),
     )
     _add_shared_sweep_args(bisect)
     bisect.add_argument("--good", required=True, help="Known good commit/tag.")
@@ -990,15 +1092,22 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    def _handle_sig(signum: int, _frame: Any) -> None:
+        raise SystemExit(128 + signum)
+
+    signal.signal(signal.SIGINT, _handle_sig)
+    signal.signal(signal.SIGTERM, _handle_sig)
+
     parser = build_arg_parser()
     args = parser.parse_args(argv)
+    if args.subcommand == "_bisect-step":
+        return run_bisect_step(args.config_path)
     try:
         if args.subcommand == "series":
+            _validate_sweep_env(args.mode, args.run_cmd)
             return run_series(args)
         if args.subcommand == "bisect":
             return run_bisect(args)
-        if args.subcommand == "_bisect-step":
-            return run_bisect_step(args.config_path)
     except measure.MeasurementError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

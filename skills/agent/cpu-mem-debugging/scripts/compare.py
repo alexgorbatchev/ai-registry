@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import shlex
+import signal
 import statistics
 import sys
 from pathlib import Path
@@ -30,7 +31,12 @@ def parse_candidate_spec(raw: str) -> tuple[str, list[str]]:
     name = name.strip()
     if not name:
         raise measure.MeasurementError(f"--candidate name cannot be empty: {raw!r}")
-    cmd = shlex.split(cmd_str)
+    try:
+        cmd = shlex.split(cmd_str)
+    except ValueError as exc:
+        raise measure.MeasurementError(
+            f"invalid shell quoting in --candidate {name!r}: {exc}"
+        ) from exc
     if not cmd:
         raise measure.MeasurementError(f"--candidate command cannot be empty: {raw!r}")
     return name, cmd
@@ -64,21 +70,35 @@ def _stats(values: list[float | int]) -> dict[str, float] | None:
 
 def _extract_memmap_medians(
     reports: list[dict[str, Any]],
-) -> tuple[dict[str, float], dict[str, float]]:
-    cat_samples: dict[str, list[int]] = {}
-    map_samples: dict[str, list[int]] = {}
-    for rep in reports:
-        mm = rep.get("memmap")
-        if not mm:
-            continue
-        for cat, vals in (mm.get("categories") or {}).items():
-            cat_samples.setdefault(cat, []).append(int(vals.get("rss_bytes", 0)))
+) -> tuple[dict[str, float], dict[tuple[str, str], float]]:
+    mm_reports = [rep["memmap"] for rep in reports if rep.get("memmap")]
+    if not mm_reports:
+        return {}, {}
+    all_cats: set[str] = set()
+    all_maps: set[tuple[str, str]] = set()
+    for mm in mm_reports:
+        all_cats.update((mm.get("categories") or {}).keys())
         for entry in mm.get("top_mappings") or []:
-            map_samples.setdefault(entry["name"], []).append(
-                int(entry.get("rss_bytes", 0))
-            )
-    cat_med = {k: float(statistics.median(v)) for k, v in cat_samples.items() if v}
-    map_med = {k: float(statistics.median(v)) for k, v in map_samples.items() if v}
+            all_maps.add((entry["name"], entry.get("category", "")))
+
+    cat_med: dict[str, float] = {}
+    for cat in all_cats:
+        vals = [
+            int(((mm.get("categories") or {}).get(cat) or {}).get("rss_bytes", 0))
+            for mm in mm_reports
+        ]
+        cat_med[cat] = float(statistics.median(vals))
+
+    map_med: dict[tuple[str, str], float] = {}
+    for key in all_maps:
+        vals = []
+        for mm in mm_reports:
+            found = 0
+            for entry in mm.get("top_mappings") or []:
+                if (entry["name"], entry.get("category", "")) == key:
+                    found += int(entry.get("rss_bytes", 0))
+            vals.append(found)
+        map_med[key] = float(statistics.median(vals))
     return cat_med, map_med
 
 
@@ -107,15 +127,16 @@ def diff_memmaps(
     cat_diffs.sort(key=lambda item: -abs(item["delta_bytes"]))
 
     map_diffs: list[dict[str, Any]] = []
-    for name in set(base_maps) | set(cand_maps):
-        b = base_maps.get(name, 0.0)
-        c = cand_maps.get(name, 0.0)
+    for name, cat in set(base_maps) | set(cand_maps):
+        b = base_maps.get((name, cat), 0.0)
+        c = cand_maps.get((name, cat), 0.0)
         delta = round(c - b)
         if delta == 0:
             continue
         map_diffs.append(
             {
                 "name": name,
+                "category": cat,
                 "baseline_bytes": round(b),
                 "candidate_bytes": round(c),
                 "delta_bytes": delta,
@@ -253,7 +274,9 @@ def format_human_comparison(result: dict[str, Any]) -> str:
         if s.get("peak_pss_bytes") is not None:
             lines.append(f"    Peak PSS: {_fmt_range_bytes(s['peak_pss_bytes'])}")
         if s.get("peak_footprint_bytes") is not None:
-            lines.append(f"    Footprint:{_fmt_range_bytes(s['peak_footprint_bytes'])}")
+            lines.append(
+                f"    Footprint: {_fmt_range_bytes(s['peak_footprint_bytes'])}"
+            )
         lines.append(f"    Growth:   {_fmt_range_bytes(s['rss_growth_bytes'])}")
 
     deltas = result.get("deltas_vs_baseline") or {}
@@ -267,6 +290,7 @@ def format_human_comparison(result: dict[str, Any]) -> str:
             ("peak_rss_bytes", "Peak RSS"),
             ("peak_pss_bytes", "Peak PSS"),
             ("peak_footprint_bytes", "Footprint"),
+            ("rss_growth_bytes", "Growth"),
         ):
             if key in delta:
                 d = delta[key]
@@ -338,6 +362,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    def _handle_sig(signum: int, _frame: Any) -> None:
+        raise SystemExit(128 + signum)
+
+    signal.signal(signal.SIGINT, _handle_sig)
+    signal.signal(signal.SIGTERM, _handle_sig)
+
     parser = build_arg_parser()
     args = parser.parse_args(argv)
 

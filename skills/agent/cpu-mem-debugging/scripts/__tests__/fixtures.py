@@ -82,16 +82,12 @@ SAMPLE_MACOS_PS_PROCS = """\
   300     1   8192
 """
 
-SAMPLE_MACOS_PS_THREADS_START = """\
-USER   PID  %CPU %MEM      VSZ    RSS   TT  STAT STARTED      TIME COMMAND
-alex   100   0.0  0.2  4000000  12000 s001  S    10:00AM   0:01.00 /usr/local/bin/myapp
-alex   100   0.0  0.2  4000000  12000 s001  S    10:00AM   0:00.50 /usr/local/bin/myapp
-"""
+SAMPLE_MACOS_PS_TIME_START = " 0:01.00\n"
+SAMPLE_MACOS_PS_TIME_END = " 0:02.50\n"
 
-SAMPLE_MACOS_PS_THREADS_END = """\
-USER   PID  %CPU %MEM      VSZ    RSS   TT  STAT STARTED      TIME COMMAND
-alex   100  15.0  0.2  4000000  12000 s001  S    10:00AM   0:02.50 /usr/local/bin/myapp
-alex   100   5.0  0.2  4000000  12000 s001  S    10:00AM   0:01.00 /usr/local/bin/myapp
+SAMPLE_MACOS_PS_THREADS = """\
+ 15.0   0:02.00
+  5.0   0:00.50
 """
 
 SAMPLE_MACOS_VMMAP = """\
@@ -115,21 +111,13 @@ mapped file                       32.0M     6.0M       0K       0K       0K     
 TOTAL                            248.0M    78.5M    52.5M       0K       0K       0K       0K      247
 """
 
-SAMPLE_MACOS_FOOTPRINT_JSON = """\
-{
-  "processes": [
-    {
-      "pid": 100,
-      "name": "myapp",
-      "footprint": 67108864,
-      "categories": {
-        "MALLOC_SMALL": {"dirty": 25165824, "swapped": 0},
-        "IOAccelerator": {"dirty": 16777216, "swapped": 0},
-        "Stack": {"dirty": 524288, "swapped": 0}
-      }
-    }
-  ]
-}
+SAMPLE_MACOS_VMMAP_SINGLE_LINE = """\
+Physical footprint:         40.0M
+REGION TYPE          VIRTUAL SIZE    RESIDENT SIZE    DIRTY SIZE    SWAPPED SIZE
+-----------          ------------    -------------    ----------    ------------
+MALLOC_LARGE                32.0M            24.0M         24.0M              0K
+IOAccelerator               16.0M            12.0M         12.0M              0K
+TOTAL                       48.0M            36.0M         36.0M              0K
 """
 
 SAMPLE_PERF_SCRIPT = """\
@@ -225,8 +213,7 @@ def factory_background_process(
     )
 
     def _cleanup() -> None:
-        if proc.poll() is None:
-            measure.terminate_process_group(proc.pid)
+        measure.terminate_process_group(proc.pid, proc=proc)
         try:
             proc.wait(timeout=2.0)
         except subprocess.TimeoutExpired:

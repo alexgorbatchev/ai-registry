@@ -75,6 +75,20 @@ class TestMeasureParsersAndUnits(unittest.TestCase):
         self.assertEqual(
             cc_summary.categories["shared_libs"]["rss_bytes"], 15000 * 1024
         )
+        # Unrelated data file sharing the binary basename must not be classified as binary.
+        self.assertEqual(
+            measure.classify_linux_mapping(
+                "/tmp/cache/myapp", exe_path="/usr/local/bin/myapp"
+            ),
+            "files",
+        )
+        self.assertEqual(
+            measure.classify_linux_mapping(
+                "/usr/local/bin/myapp (deleted)",
+                exe_path="/usr/local/bin/myapp (deleted)",
+            ),
+            "binary",
+        )
 
     def test_linux_probe_against_fake_proc_root(self) -> None:
         fake_root = fixtures.factory_fake_proc_root(self)
@@ -100,20 +114,69 @@ class TestMeasureParsersAndUnits(unittest.TestCase):
         self.assertIsNone(
             tree_mem.pss_bytes
         )  # child lacked smaps_rollup -> PSS unknown
+        self.assertIsNone(
+            tree_mem.private_dirty_bytes
+        )  # status fallback must not mislabel RssAnon as Private_Dirty
+
+    def test_linux_reaped_child_warmup_cpu_not_overcounted(self) -> None:
+        """Child alive at start (1000 warmup ticks) burns 10 ticks, exits, and is reaped into parent cutime."""
+        fake_root = fixtures.factory_fake_proc_root(self)
+        probe = measure.LinuxProbe(proc_root=str(fake_root))
+        # Seed child 1010 with 1000 warmup ticks and parent 1000 with 0 cutime
+        fixtures.factory_write_file(
+            fake_root / "1000" / "stat",
+            "1000 (parent) S 1 1000 1000 0 -1 4194304 0 0 0 0 100 0 0 0 20 0 1 0 100 0 3000\n",
+        )
+        fixtures.factory_write_file(
+            fake_root / "1010" / "stat",
+            "1010 (child) S 1000 1000 1000 0 -1 4194304 0 0 0 0 1000 0 0 0 20 0 1 0 120 0 1000\n",
+        )
+
+        # Simulate child exiting + being reaped right after start snapshot (first memory read)
+        reaped = {"done": False}
+        orig_read_tree = probe.read_tree_memory
+
+        def mutating_read_tree(root_pid: int, include_children: bool):
+            res = orig_read_tree(root_pid, include_children)
+            if not reaped["done"]:
+                reaped["done"] = True
+                shutil.rmtree(fake_root / "1010")
+                # Parent utime +5, cutime becomes 1010 (child's 1000 warmup + 10 window ticks)
+                fixtures.factory_write_file(
+                    fake_root / "1000" / "stat",
+                    "1000 (parent) S 1 1000 1000 0 -1 4194304 0 0 0 0 105 0 1010 0 20 0 1 0 100 0 3000\n",
+                )
+            return res
+
+        cfg = measure.MeasureConfig(
+            pid=1000, warmup=0.0, duration=0.1, interval=0.1, include_children=True
+        )
+        with mock.patch.object(
+            probe, "read_tree_memory", side_effect=mutating_read_tree
+        ):
+            rep = measure._measure_linux(1000, cfg, lambda: None, probe=probe)
+        # Expected ticks = 5 (parent) + 10 (child in-window) = 15 ticks (~150% over 0.1s),
+        # NOT 1015 ticks (~10150% if child warmup were double-counted).
+        self.assertLess(rep["cpu"]["total_pct"], 500.0)
+        self.assertGreater(rep["cpu"]["total_pct"], 10.0)
 
     def test_macos_parsers(self) -> None:
         self.assertAlmostEqual(measure.parse_ps_time_seconds("0:01.25"), 1.25)
         self.assertAlmostEqual(measure.parse_ps_time_seconds("1:02:03.50"), 3723.5)
         self.assertAlmostEqual(measure.parse_ps_time_seconds("1-00:00:05"), 86405.0)
+        self.assertAlmostEqual(
+            measure.parse_macos_ps_time(fixtures.SAMPLE_MACOS_PS_TIME_END) or 0.0, 2.5
+        )
 
         procs = measure.parse_macos_ps_processes(fixtures.SAMPLE_MACOS_PS_PROCS)
         self.assertEqual(procs[100], (1, 12000 * 1024))
         self.assertEqual(procs[201], (200, 2048 * 1024))
 
-        rows = measure.parse_macos_ps_threads(fixtures.SAMPLE_MACOS_PS_THREADS_END)
+        rows = measure.parse_macos_ps_threads(fixtures.SAMPLE_MACOS_PS_THREADS)
         self.assertEqual(len(rows), 2)
-        self.assertAlmostEqual(rows[0].cpu_seconds, 2.5)
-        self.assertAlmostEqual(rows[1].cpu_seconds, 1.0)
+        self.assertAlmostEqual(rows[0].cpu_pct, 15.0)
+        self.assertAlmostEqual(rows[0].cpu_seconds, 2.0)
+        self.assertAlmostEqual(rows[1].cpu_pct, 5.0)
 
         fp, fp_peak, summary = measure.parse_macos_vmmap_summary(
             fixtures.SAMPLE_MACOS_VMMAP
@@ -127,40 +190,47 @@ class TestMeasureParsersAndUnits(unittest.TestCase):
         )
         self.assertEqual(summary.top_mappings[0].name, "MALLOC_SMALL")
 
-        fp_json, summary_json = measure.parse_macos_footprint_json(
-            fixtures.SAMPLE_MACOS_FOOTPRINT_JSON
+        # Single-line vmmap header with "---" separator must also parse cleanly
+        fp1, _, summary1 = measure.parse_macos_vmmap_summary(
+            fixtures.SAMPLE_MACOS_VMMAP_SINGLE_LINE
         )
-        self.assertEqual(fp_json, 67108864)
-        self.assertEqual(
-            summary_json.categories["heap"]["private_dirty_bytes"], 25165824
-        )
+        self.assertEqual(fp1, 40 * 1024 * 1024)
+        self.assertEqual(summary1.categories["heap"]["rss_bytes"], 24 * 1024 * 1024)
+        self.assertEqual(summary1.categories["graphics"]["rss_bytes"], 12 * 1024 * 1024)
 
     def test_macos_probe_flow_with_mocked_commands(self) -> None:
         probe = measure.MacOSProbe()
-        seen_pids: dict[str, int] = {}
+        seen_time: dict[str, int] = {}
 
-        def fake_run(cmd: list[str], timeout: float = 10.0) -> str | None:
+        def fake_run_detail(
+            cmd: list[str], timeout: float = 10.0
+        ) -> tuple[str | None, str]:
             del timeout
-            if cmd[:2] == ["ps", "-p"]:
-                return "S\n"
-            if cmd[:2] == ["ps", "-axo"] and "ppid=" in cmd[2]:
-                return fixtures.SAMPLE_MACOS_PS_PROCS
-            if cmd[:2] == ["ps", "-axo"] and cmd[2] == "pid=":
-                return "100\n200\n201\n300\n"
-            if cmd[:2] == ["ps", "-M"]:
-                pid_key = cmd[-1]
-                count = seen_pids.get(pid_key, 0)
-                seen_pids[pid_key] = count + 1
+            if cmd[:2] == ["ps", "-p"] and cmd[-1] == "state=":
+                return "S\n", ""
+            if cmd[:2] == ["ps", "-p"] and cmd[-1] == "time=":
+                pid_key = cmd[2]
+                count = seen_time.get(pid_key, 0)
+                seen_time[pid_key] = count + 1
                 return (
-                    fixtures.SAMPLE_MACOS_PS_THREADS_START
-                    if count == 0
-                    else fixtures.SAMPLE_MACOS_PS_THREADS_END
+                    (
+                        fixtures.SAMPLE_MACOS_PS_TIME_START
+                        if count == 0
+                        else fixtures.SAMPLE_MACOS_PS_TIME_END
+                    ),
+                    "",
                 )
+            if cmd[:2] == ["ps", "-axo"] and "ppid=" in cmd[2]:
+                return fixtures.SAMPLE_MACOS_PS_PROCS, ""
+            if cmd[:2] == ["ps", "-axo"] and cmd[2] == "pid=":
+                return "100\n200\n201\n300\n", ""
+            if cmd[:2] == ["ps", "-M"]:
+                return fixtures.SAMPLE_MACOS_PS_THREADS, ""
             if cmd[0] == "vmmap":
-                return fixtures.SAMPLE_MACOS_VMMAP
-            return None
+                return fixtures.SAMPLE_MACOS_VMMAP, ""
+            return None, "unknown cmd"
 
-        with mock.patch.object(probe, "_run", side_effect=fake_run):
+        with mock.patch.object(probe, "_run_detail", side_effect=fake_run_detail):
             cfg = measure.MeasureConfig(
                 pid=100,
                 warmup=0.0,
@@ -177,7 +247,46 @@ class TestMeasureParsersAndUnits(unittest.TestCase):
             rep["memory"]["peak_footprint_bytes"], round(72.5 * 1024 * 1024) * 3
         )
         self.assertGreater(rep["cpu"]["total_pct"], 0.0)
+        self.assertIsNone(rep["cpu"]["threads"][0]["user_pct"])
+        self.assertIsNone(rep["cpu"]["threads"][0]["system_pct"])
         self.assertIsNotNone(rep["memmap"])
+        human = measure.format_human_report(rep)
+        self.assertNotIn("sys 0.00%", human)
+
+    def test_macos_vmmap_sip_error_propagates_to_gate(self) -> None:
+        probe = measure.MacOSProbe()
+
+        def fake_run_detail(
+            cmd: list[str], timeout: float = 10.0
+        ) -> tuple[str | None, str]:
+            del timeout
+            if cmd[:2] == ["ps", "-p"] and cmd[-1] == "state=":
+                return "S\n", ""
+            if cmd[:2] == ["ps", "-p"] and cmd[-1] == "time=":
+                return "0:01.00\n", ""
+            if cmd[:2] == ["ps", "-axo"] and "ppid=" in cmd[2]:
+                return fixtures.SAMPLE_MACOS_PS_PROCS, ""
+            if cmd[:2] == ["ps", "-axo"] and cmd[2] == "pid=":
+                return "100\n", ""
+            if cmd[:2] == ["ps", "-M"]:
+                return fixtures.SAMPLE_MACOS_PS_THREADS, ""
+            if cmd[0] == "vmmap":
+                return None, "vmmap cannot examine hardened binary (SIP)"
+            return None, ""
+
+        with mock.patch.object(probe, "_run_detail", side_effect=fake_run_detail):
+            cfg = measure.MeasureConfig(
+                pid=100,
+                warmup=0.0,
+                duration=0.05,
+                interval=0.05,
+                memmap=True,
+                gates=measure.GateConfig(max_footprint_bytes=100_000_000),
+            )
+            rep = measure._measure_macos(100, cfg, lambda: None, probe=probe)
+        self.assertIn("hardened binary", rep.get("memmap_error", ""))
+        with self.assertRaisesRegex(measure.MeasurementError, "hardened binary"):
+            measure.evaluate_gates(rep, cfg.gates)
 
     def test_gate_evaluation_pass_fail_and_unavailable(self) -> None:
         sample_report = {
@@ -479,6 +588,27 @@ class TestMeasureLiveIntegration(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertTrue(json.loads(proc.stdout)["gates"]["passed"])
 
+    def test_ready_cmd_timeout_is_enforced(self) -> None:
+        t0 = time.monotonic()
+        proc = self._run_cli(
+            "--ready-cmd",
+            "sleep 30",
+            "--ready-timeout",
+            "0.4",
+            "--warmup",
+            "0.1",
+            "--duration",
+            "0.2",
+            "--",
+            sys.executable,
+            "-c",
+            "import time; time.sleep(10)",
+        )
+        elapsed = time.monotonic() - t0
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("readiness check timed out", proc.stderr)
+        self.assertLess(elapsed, 4.0)
+
     @unittest.skipUnless(
         sys.platform.startswith("linux") and shutil.which("Xvfb"),
         "Xvfb smoke test requires Linux with Xvfb installed",
@@ -513,8 +643,12 @@ class TestMeasureLiveIntegration(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         captured_env = json.loads(env_out.read_text(encoding="utf-8"))
-        self.assertTrue(str(captured_env["DISPLAY"]).startswith(":"))
+        display = str(captured_env["DISPLAY"])
+        self.assertTrue(display.startswith(":"))
         self.assertIsNone(captured_env["WAYLAND_DISPLAY"])
+        # Confirm the private Xvfb socket for that display was cleaned up after exit
+        disp_num = display.lstrip(":")
+        self.assertFalse(Path(f"/tmp/.X11-unix/X{disp_num}").exists())
 
 
 if __name__ == "__main__":

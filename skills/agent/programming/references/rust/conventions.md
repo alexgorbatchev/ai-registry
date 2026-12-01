@@ -5,8 +5,8 @@ Read these references when the task reaches their domain:
 - [Setup](setup.md): package layout, toolchains, dependencies, Cargo features, and CLI projects.
 - [Testing and releases](testing-and-releases.md): verification commands, CI, coverage, packaging, and publishing.
 - [Disk usage](disk-usage.md): **5 GB task-owned artifact budget**, shared/global cache exclusions, immediate scratch cleanup, profile tuning, and safe retention. Read this before builds, tests, coverage, profile changes, or artifact cleanup.
-- [GPUI development](gpui.md): GPUI apps, windowing, rendering traps, input/focus, headless testing, screenshots, profiling, and packaging.
-- [GPUI on Android](gpui-android.md): Android GPUI cross-compilation, pure-SDK APK packaging, `gpui-pre-mobile` runtime/IME/JNI traps, and emulator verification.
+- [GPUI development](gpui.md): GPUI apps, rendering traps, input/focus, headless screenshots, and profiling.
+- [GPUI on Android](gpui-android.md): Android GPUI cross-compilation, SDK APK packaging, and `gpui-pre-mobile` runtime/IME/JNI traps.
 
 Keep incremental compilation enabled for active development. A disk-space request does not authorize disabling it or discarding active development caches. Apply storage changes only within the requested scope.
 

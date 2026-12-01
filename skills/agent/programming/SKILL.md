@@ -4,7 +4,7 @@ description: Use when designing, implementing, debugging, refactoring, testing, 
 author: alexgorbatchev
 metadata:
   created_on: 2026-10-15 16:55
-  last_modified: 2026-12-01 10:24
+  last_modified: 2026-12-01 10:47
   status: current
 ---
 
@@ -57,8 +57,8 @@ Read each reference when its topic applies. Use these additional routing conditi
 - [Rust setup](references/rust/setup.md): package layout, toolchains, dependencies, features, or CLI setup.
 - [Rust testing and releases](references/rust/testing-and-releases.md): include CI, coverage, packaging, and publishing.
 - [Rust disk usage](references/rust/disk-usage.md): builds, tests, coverage, profile changes, or artifact cleanup.
-- [GPUI development](references/rust/gpui.md): GPUI desktop or cross-platform apps, rendering, input, headless testing, screenshots, profiling, or packaging.
-- [GPUI on Android](references/rust/gpui-android.md): building, packaging, debugging, or testing GPUI apps on Android (read alongside [GPUI development](references/rust/gpui.md)).
+- [GPUI development](references/rust/gpui.md): GPUI apps, rendering traps, input/focus, headless screenshots, profiling, or Linux CI smoke tests.
+- [GPUI on Android](references/rust/gpui-android.md): GPUI apps on Android (read alongside [GPUI development](references/rust/gpui.md)).
 - [TypeScript testing](references/typescript/testing.md).
 - [TypeScript 7 update](references/typescript/typescript-7-update.md): migration or compiler coexistence.
 - [React development](references/typescript/react-development.md) and [React testing](references/typescript/react-testing.md): read both for components or tests.

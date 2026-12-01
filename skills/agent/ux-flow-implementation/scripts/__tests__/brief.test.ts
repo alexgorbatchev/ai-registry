@@ -59,6 +59,9 @@ describe("config", () => {
       JSON.stringify(factory_config()),
     );
     expect(loadConfig(linkedConfig).root).toBe(root);
+    // Design documents are read from the worktree holding the config, so its unlanded edits are the ones filed.
+    expect(loadConfig(linkedConfig).checkout).toBe(realpathSync(linked));
+    expect(loaded.checkout).toBe(root);
     // The test runner may place the temporary directory inside a repository; the ceiling stops Git's search there.
     const away = mkdtempSync(join(tmpdir(), "ux-impl-no-git-"));
     const ceiling = process.env.GIT_CEILING_DIRECTORIES;

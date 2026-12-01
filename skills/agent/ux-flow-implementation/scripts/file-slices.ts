@@ -40,7 +40,7 @@ try {
   const dir = dirname(loaded.path);
   const planPath = join(dir, "slices-plan.json");
   const plan = parsePlan(readFileSync(planPath, "utf8"), planPath);
-  const proposals = resolvePath(loaded.root, loaded.config.design.proposals);
+  const proposals = resolvePath(loaded.checkout, loaded.config.design.proposals);
   const slices = buildSlices(loaded, plan, (flow) => readFileSync(join(proposals, `${flow}.md`), "utf8"));
   if (!values.apply) {
     const record = readRecord(join(dir, "slices.json"));

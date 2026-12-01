@@ -216,6 +216,16 @@ export function repositoryRoot(path: string): string {
   return dirname(result.stdout.toString().trim());
 }
 
+/** The checkout holding `path`: the linked worktree when `path` lies in one, else the main checkout. */
+export function checkoutRoot(path: string): string {
+  const result = Bun.spawnSync(["git", "rev-parse", "--show-toplevel"], {
+    cwd: dirname(resolve(path)),
+    env: { ...process.env },
+  });
+  if (result.exitCode !== 0) throw new Error(`${path} is not inside a Git repository`);
+  return result.stdout.toString().trim();
+}
+
 /** Resolves `~`, absolute and repository-relative paths to absolute ones. */
 export function resolvePath(root: string, path: string): string {
   if (path === "~" || path.startsWith("~/")) return join(homedir(), path.slice(1));
@@ -228,6 +238,8 @@ export interface LoadedConfig {
   path: string;
   /** The main checkout of the repository holding the config. */
   root: string;
+  /** The checkout holding the config, where its design documents are read: a linked worktree's edits count. */
+  checkout: string;
   /** The run's state directory: the parent of the config's `implementation/` directory. */
   state: string;
 }
@@ -235,5 +247,11 @@ export interface LoadedConfig {
 export function loadConfig(path: string): LoadedConfig {
   const absolute = resolve(path);
   const config = parseConfig(readFileSync(absolute, "utf8"), absolute);
-  return { config, path: absolute, root: repositoryRoot(absolute), state: dirname(dirname(absolute)) };
+  return {
+    config,
+    path: absolute,
+    root: repositoryRoot(absolute),
+    checkout: checkoutRoot(absolute),
+    state: dirname(dirname(absolute)),
+  };
 }

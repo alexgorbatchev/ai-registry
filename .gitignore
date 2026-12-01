@@ -18,6 +18,10 @@ harnesses/*/.tmp/
 .cache/
 .state/
 
+# Python bytecode
+__pycache__/
+*.py[cod]
+
 # Generated outputs
 .output/
 

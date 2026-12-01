@@ -26,6 +26,7 @@ fix:
 test *args:
     #!/usr/bin/env bash
     set -euo pipefail
+    export PYTHONDONTWRITEBYTECODE=1
     if [[ $# -eq 0 ]]; then
         exec bash ../../../packages/registry-cli/src/bin/run-tests.sh \
             uv run --no-project python -B -m unittest discover -s scripts/__tests__ -p 'test_*.py' -v

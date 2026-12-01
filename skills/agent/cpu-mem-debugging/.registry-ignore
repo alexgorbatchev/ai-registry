@@ -1,0 +1,5 @@
+justfile
+scripts/__tests__/
+__pycache__/
+*.pyc
+.ruff_cache/

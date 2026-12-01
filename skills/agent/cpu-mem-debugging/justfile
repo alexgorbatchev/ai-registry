@@ -1,0 +1,38 @@
+# Development recipes for this skill's bundled Python scripts. Generated skill copies omit this file and
+# the tests (see .registry-ignore). Scripts themselves require only Python 3.9+ stdlib at runtime.
+ruff_target := "py39"
+ruff_cache := "../../../.cache/ruff"
+sources := "scripts"
+
+# Apply formatting
+fmt:
+    uvx ruff format --cache-dir {{ ruff_cache }} --target-version {{ ruff_target }} {{ sources }}
+
+# Fail on unformatted files without rewriting them
+fmt-check:
+    uvx ruff format --cache-dir {{ ruff_cache }} --check --target-version {{ ruff_target }} {{ sources }}
+
+# Lint
+lint:
+    uvx ruff check --cache-dir {{ ruff_cache }} --target-version {{ ruff_target }} {{ sources }}
+
+# Apply lint fixes and formatting
+fix:
+    uvx ruff check --cache-dir {{ ruff_cache }} --fix --target-version {{ ruff_target }} {{ sources }}
+    uvx ruff format --cache-dir {{ ruff_cache }} --target-version {{ ruff_target }} {{ sources }}
+
+# Run the bundled scripts' unittest suite (pass unittest targets to narrow)
+[positional-arguments]
+test *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ $# -eq 0 ]]; then
+        exec bash ../../../packages/registry-cli/src/bin/run-tests.sh \
+            uv run --no-project python -B -m unittest discover -s scripts/__tests__ -p 'test_*.py' -v
+    else
+        exec bash ../../../packages/registry-cli/src/bin/run-tests.sh \
+            uv run --no-project python -B -m unittest -v "$@"
+    fi
+
+# Validate without modifying source files
+check: fmt-check lint test

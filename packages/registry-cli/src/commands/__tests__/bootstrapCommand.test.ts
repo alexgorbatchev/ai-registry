@@ -289,6 +289,20 @@ Override the targets with OPENCODE_CONFIG_DIR, CODEX_HOME, PI_CODING_AGENT_DIR, 
     expect(logLines).toContain("Fake servers are written to: " + join(homeDir, ".fake.json"));
   });
 
+  it("prints what each harness reports once outputs are applied", async () => {
+    const reportingPlugin: IUnifiedHarnessPlugin = {
+      ...fakePlugin,
+      reportAfterBootstrap: async () => ["⚠️ approve this hook", "  - stop: guard"],
+    };
+
+    await bootstrapCommand({ hasAutoConfirm: true }, createDependencies({ plugins: [reportingPlugin, fakePlugin] }));
+
+    const report = logLines.indexOf("⚠️ approve this hook");
+    expect(report).toBeGreaterThan(logLines.indexOf("Applying generated outputs..."));
+    expect(logLines[report + 1]).toBe("  - stop: guard");
+    expect(report).toBeLessThan(logLines.indexOf("\nReady."));
+  });
+
   it("refuses to run in a linked worktree before installing or building anything", async () => {
     const primary = join(root, "primary");
     const worktree = join(root, "worktree");

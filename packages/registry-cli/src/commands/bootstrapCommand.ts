@@ -193,6 +193,10 @@ export async function bootstrapCommand(
     printHomeTargetResult(target, await applyHomeTarget(target, managedEntryNames, backupSuffix));
   }
 
+  for (const plugin of dependencies.plugins) {
+    for (const line of (await plugin.reportAfterBootstrap?.()) ?? []) console.log(line);
+  }
+
   const publicScriptResult = await syncPublicScripts({
     binDir: dependencies.publicBinDir,
     getTimestamp: dependencies.getTimestamp,

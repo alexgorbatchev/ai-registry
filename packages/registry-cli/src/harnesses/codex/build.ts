@@ -12,6 +12,7 @@ import {
 import { applySettingsChanges } from "../../lib/settingsSync/applySettingsChanges";
 import { stageCommandSkills } from "../../lib/stageCommandSkills";
 import { CODEX_TRUSTED_DIRS_ENV, discoverTrustedProjects } from "./discoverTrustedProjects";
+import { listUnapprovedHooks } from "./listUnapprovedHooks";
 
 const CODEX_OUTPUT_DIR_NAME = "codex";
 
@@ -132,12 +133,16 @@ async function buildOutput(context: IHarnessBuildContext): Promise<void> {
   await assertNoSharedSkillCollisions(context, skillsDir, "codex");
 }
 
+function getCodexHome(): string {
+  return process.env.CODEX_HOME?.trim() || join(homedir(), ".codex");
+}
+
 async function getBootstrapTargets(outputDir: string): Promise<IBootstrapTarget[]> {
   return [
     {
       kind: "home",
       sourcePath: join(outputDir, CODEX_OUTPUT_DIR_NAME),
-      targetPath: process.env.CODEX_HOME?.trim() || join(homedir(), ".codex"),
+      targetPath: getCodexHome(),
       description: "Codex home",
     },
   ];
@@ -147,6 +152,8 @@ const plugin: IUnifiedHarnessPlugin = {
   target: CODEX_OUTPUT_DIR_NAME,
   buildOutput,
   getBootstrapTargets,
+  // Codex skips a user hook until it is approved, so bootstrap names the ones still waiting.
+  reportAfterBootstrap: () => listUnapprovedHooks({ codexHome: getCodexHome() }),
 };
 
 export default plugin;

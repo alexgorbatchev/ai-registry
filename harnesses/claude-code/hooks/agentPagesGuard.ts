@@ -166,13 +166,43 @@ export async function resolveCookieCommand(
   const configured = env.AGENT_PAGES_COOKIE_COMMAND?.trim();
   if (configured) return ["sh", "-c", configured];
   if (!baseUrl.startsWith("https://")) return undefined;
+  const script = await findSkillScript(env, "homelab-access", "homelab-access.ts");
+  return script ? [process.execPath, script, "cookie", baseUrl] : undefined;
+}
+
+/** An installed skill's bundled script, from the Claude Code skills folder or the shared agent skills folder. */
+async function findSkillScript(
+  env: Record<string, string | undefined>,
+  skill: string,
+  file: string,
+): Promise<string | undefined> {
   const home = env.HOME || homedir();
   const skillRoots = [join(env.CLAUDE_CONFIG_DIR || join(home, ".claude"), "skills"), join(home, ".agents", "skills")];
   for (const root of skillRoots) {
-    const script = join(root, "homelab-access", "scripts", "homelab-access.ts");
-    if (await Bun.file(script).exists()) return [process.execPath, script, "cookie", baseUrl];
+    const script = join(root, skill, "scripts", file);
+    if (await Bun.file(script).exists()) return script;
   }
   return undefined;
+}
+
+/**
+ * The Agent Pages instance: `AGENT_PAGES_URL`, else the default of the installed agent-pages tool server. Harness hosts
+ * such as T3 Code start sessions without the login shell's environment, and the tool server still reaches its default
+ * there, so the guard follows it; without either, there is no board and the guard stays inert.
+ */
+export async function resolveBaseUrl(env: Record<string, string | undefined>): Promise<string | undefined> {
+  const configured = env.AGENT_PAGES_URL?.trim();
+  if (configured) return configured.replace(/\/+$/, "");
+  const script = await findSkillScript(env, "agent-pages", "agent-pages.ts");
+  if (!script) return undefined;
+  try {
+    // The tool server runs only as its own entry point, so importing it reads its exports without starting it.
+    const toolServer: unknown = await import(script);
+    const fallback = isRecord(toolServer) ? toolServer.DEFAULT_URL : undefined;
+    return typeof fallback === "string" && /^https?:\/\//.test(fallback) ? fallback.replace(/\/+$/, "") : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 async function gitOutput(directory: string, args: string[]): Promise<string | null> {
@@ -383,12 +413,13 @@ function unreachableLine(error: UnavailableError, consequence: string): string {
 /** Run one hook event and return what the hook prints: the harness's JSON output, or nothing. */
 export async function runGuard(harness: Harness, input: unknown, dependencies: IGuardDependencies): Promise<string> {
   if (!isRecord(input)) throw new Error("Hook input must be a JSON object");
-  const baseUrl = dependencies.env.AGENT_PAGES_URL?.trim().replace(/\/+$/, "");
   const sessionId = text(input, "session_id")?.trim();
-  // Without an instance or a session there is no board to point at, so the guard stays out of the way.
-  if (!baseUrl || !sessionId || sessionId.length > HEADER_LIMIT) return "";
   const event = text(input, "hook_event_name");
+  if (!sessionId || sessionId.length > HEADER_LIMIT) return "";
   if (event === "PreToolUse" && !isQuestionTool(input.tool_name)) return "";
+  // Without an instance there is no board to point at, so the guard stays out of the way.
+  const baseUrl = await resolveBaseUrl(dependencies.env);
+  if (!baseUrl) return "";
   const sessionKey = `${harness}:${sessionId}`;
   const cwd = text(input, "cwd");
   const repository = cwd ? await dependencies.resolveRepository(cwd) : null;

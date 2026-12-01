@@ -7,6 +7,7 @@ import {
   type IGuardDependencies,
   isQuestionTool,
   parseHarness,
+  resolveBaseUrl,
   resolveCookieCommand,
   resolveGitRepository,
   runGuard,
@@ -32,6 +33,7 @@ let requests: IRecordedRequest[];
 let server: ReturnType<typeof Bun.serve>;
 let stateDir: string;
 let now: Date;
+let home: string;
 
 function json(value: unknown): Response {
   return Response.json(value);
@@ -47,7 +49,7 @@ function reply(path: string, value: unknown): void {
 
 function dependencies(env: Record<string, string | undefined> = {}, timeoutMs = 1000): IGuardDependencies {
   return {
-    env: { AGENT_PAGES_URL: `${server.url.origin}/`, AGENT_PAGES_COOKIE: "session=abc", ...env },
+    env: { HOME: home, AGENT_PAGES_URL: `${server.url.origin}/`, AGENT_PAGES_COOKIE: "session=abc", ...env },
     fetch,
     now: () => now,
     stateDir,
@@ -90,6 +92,7 @@ beforeEach(() => {
   requests = [];
   now = TURN_START;
   stateDir = join(factory_testDirectory("agent-pages-guard"), "state");
+  home = factory_testDirectory("agent-pages-guard-home");
   server = Bun.serve({
     port: 0,
     async fetch(request) {
@@ -433,12 +436,52 @@ test("keeps turn records under the XDG state directory", () => {
   expect(defaultStateDir({ HOME: "/home/me" })).toBe("/home/me/.local/state/agent-pages-guard");
 });
 
+/** Install a stand-in agent-pages tool server under the test home whose default instance is `defaultUrl`. */
+async function installToolServer(defaultUrl: string, root = join(home, ".claude", "skills")): Promise<string> {
+  const script = join(root, "agent-pages", "scripts", "agent-pages.ts");
+  await mkdir(join(script, ".."), { recursive: true });
+  await writeFile(
+    script,
+    `export const DEFAULT_URL = ${JSON.stringify(defaultUrl)};\nif (import.meta.main) throw new Error("started");\n`,
+  );
+  return script;
+}
+
+test("falls back to the installed tool server's instance when the host passes no AGENT_PAGES_URL", async () => {
+  expect(await resolveBaseUrl({ HOME: home })).toBeUndefined();
+  expect(await resolveBaseUrl({ HOME: home, AGENT_PAGES_URL: " https://env.example/ " })).toBe("https://env.example");
+  await installToolServer("https://pages.example/", join(home, ".agents", "skills"));
+  expect(await resolveBaseUrl({ HOME: home })).toBe("https://pages.example");
+  await installToolServer("not a url");
+  expect(await resolveBaseUrl({ HOME: home })).toBeUndefined();
+  const configDir = join(home, "claude-config");
+  await installToolServer("http://pages.local:8080", join(configDir, "skills"));
+  expect(await resolveBaseUrl({ HOME: home, CLAUDE_CONFIG_DIR: configDir })).toBe("http://pages.local:8080");
+  // A module already imported is cached, so the broken tool server lives in a folder of its own.
+  const brokenDir = join(home, "broken-config");
+  const broken = await installToolServer("https://pages.example", join(brokenDir, "skills"));
+  await writeFile(broken, "export const = ;");
+  expect(await resolveBaseUrl({ HOME: home, CLAUDE_CONFIG_DIR: brokenDir })).toBeUndefined();
+});
+
+test("guards a session whose host passed no AGENT_PAGES_URL, as T3 Code starts them", async () => {
+  reply(OWED, { items: [] });
+  await installToolServer(server.url.origin);
+  const output = await run(
+    "PreToolUse",
+    { tool_name: "mcp__host__taste_AskUserQuestion" },
+    { AGENT_PAGES_URL: undefined },
+  );
+  expect(output.hookSpecificOutput.permissionDecision).toBe("deny");
+  expect(requests.map((request) => request.path)).toEqual([OWED]);
+});
+
 async function runHook(args: string[], stdin: string, env: Record<string, string>) {
   const child = Bun.spawn(["bun", HOOK, ...args], {
     stdin: new Blob([stdin]),
     stdout: "pipe",
     stderr: "pipe",
-    env: { PATH: process.env.PATH ?? "", HOME: factory_testDirectory("agent-pages-guard-hook-home"), ...env },
+    env: { PATH: process.env.PATH ?? "", HOME: home, ...env },
   });
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),

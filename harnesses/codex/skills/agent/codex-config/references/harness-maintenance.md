@@ -1,45 +1,27 @@
 # Codex harness maintenance
 
-Use this reference when changing files under `<%- repo_root %>/harnesses/codex/`.
-These files are source-of-truth inputs for generated Codex homes; `<%- output_dir %>/codex/` is generated output.
+Edit Codex harness sources under `<%- repo_root %>/harnesses/codex/`, then run `just build` from `<%- repo_root %>` and `just bootstrap` to apply `<%- output_dir %>/codex/` to `${CODEX_HOME:-~/.codex}`. Restart Codex afterward because config and rules load at startup.
 
-## Policy surfaces
+## Synced settings and live-only keys
 
-- `harnesses/codex/config.toml` overrides matching values in the mutable Codex config at `<%- repo_root %>/.tmp/codex/config.toml` on every build and bootstrap. Tables merge recursively; arrays replace whole values. Keys absent from the harness config survive, including trusted-project entries; removing a harness key does not delete its local value. Changed files are serialized without comments; unchanged values preserve the original text.
-- `harnesses/codex/rules/*.rules` ships into the generated Codex home beside `config.toml`; use this for exec-policy command rules.
-- `requirements.toml` is for admin-managed policy constraints. Add it only when the requirement is an enforced policy boundary rather than a user default.
-- Project-local `.codex/config.toml` and `.codex/rules/` belong in the target project, not in this registry, unless this registry itself needs project-local behavior.
+- `harnesses/codex/config.toml` is a synced settings file reconciled with `${CODEX_HOME:-~/.codex}/config.toml` on every build, preserving comments (`/model`, MCP, and feature edits made in Codex flow back into source).
+- Live-only keys stay in the live file and never sync back to source: `projects.*`, `notice`, `skills.config`, `hooks.state`, `notify`, `marketplaces.openai-bundled`, `marketplaces.openai-primary-runtime`, `mcp_servers.cua_repl`, `tui.model_availability_nux`, `mcp_servers.*.env`, `mcp_servers.*.http_headers`, and `mcp_servers.node_repl` — except `mcp_servers.node_repl.env.NODE_REPL_TRUSTED_SERVICES`, whose registry JSON entries merge into the live object only while the app-written server declares a `command` or `url` transport (otherwise no `node_repl` table is emitted because Codex refuses to start on a transportless server).
+- The build trusts every git checkout under folders listed in `AI_REGISTRY_CODEX_TRUSTED_DIRS` by adding live-only `projects.<path>.trust_level = "trusted"` entries so generated and Codex-recorded trust merge.
+- `harnesses/codex/hooks.json` is also a synced settings file so installer-added hooks show up as registry changes. Keep registry-owned hooks in `harnesses/codex/config.toml`.
 
-## Set Up Harness Policies
+## Exec rules and hooks
 
-1. Decide whether the behavior is a default, a command rule, or an admin constraint.
-2. Edit `harnesses/codex/config.toml` for defaults such as `approval_policy`, `sandbox_mode`, model settings, features, MCP servers, hooks, or permission profiles.
-3. Edit or add `harnesses/codex/rules/default.rules` for command-prefix policy. Use `decision = "allow"`, `"prompt"`, or `"forbidden"`; include `match` and `not_match` examples so Codex validates the rule at startup.
-4. Prefer `forbidden` for commands the agent must not run, such as destructive Git state changes. Prefer `prompt` only when user review should remain possible.
-5. Run `codex execpolicy check --pretty --rules harnesses/codex/rules/default.rules -- <command...>` for important command rules.
-6. Run `just build` from `<%- repo_root %>` after any `harnesses/codex/` change.
-7. Restart Codex. Rules and config layers are loaded at startup.
+- Use `harnesses/codex/rules/default.rules` for argv-prefix command rules (`decision = "allow" | "prompt" | "forbidden"`), which need no trust step. Prefer `forbidden` for disallowed commands and `prompt` only when user review should remain possible. Include `match` and `not_match` examples for startup validation, and verify with:
+  ```bash
+  codex execpolicy check --pretty --rules harnesses/codex/rules/default.rules -- <command...>
+  ```
+- Prefix rules do not catch flags later in a command, config overrides, or shell wrappers; those rely on the shared `guardGitBypass.ts` hook registered in `harnesses/codex/config.toml` (alongside `recapTitle.ts` and `turnNotification.ts`).
+- Codex runs hooks registered in `config.toml` only after each hook is approved once per machine with `/hooks`, and again after any edit.
+- Keep project-local `.codex/config.toml` and `.codex/rules/` in target repositories unless this registry itself needs them; add `requirements.toml` only for enforced policy boundaries.
 
-## Approval And Sandbox Notes
+## Codex-only skills and output contract
 
-- `approval_policy` controls whether Codex pauses for approval; `sandbox_mode` controls the execution boundary. Changing only one often does not produce the intended behavior.
-- Use `approval_policy = "never"` only when no approval prompts are desired. Pairing it with `sandbox_mode = "danger-full-access"` removes Codex sandboxing and should require an external trust or isolation boundary.
-- Use `sandbox_mode = "workspace-write"` for a safer default when the host can run the Codex sandbox. Configure `[sandbox_workspace_write]` only for additional writable roots and network access.
-- Do not add a broad home-directory writable root casually. It can conflict with protected Codex state paths and may expose credentials or unrelated user files.
-
-## Add A Codex-Only Skill
-
-1. Create `harnesses/codex/skills/<skill-name>/SKILL.md` when the skill should ship only with Codex.
-2. Use global `skills/<skill-name>/SKILL.md` instead when the skill is reusable across harnesses.
-3. Keep each skill self-contained. Do not assume another skill is present.
-4. Include YAML frontmatter with `name`, `description`, and `author: alexgorbatchev`.
-5. Keep `description` as routing metadata. Put workflow rules in the body, not in frontmatter.
-6. Put detailed setup material in `references/setup.md`; put large reference material in `references/*.md`; add scripts or assets only when they materially improve reuse.
-7. Avoid private names, internal URLs, hostnames, secrets, and other non-public details.
-8. Validate changed skills with `bun <%- repo_root %>/skills/skill-writer/scripts/quick-validate.ts harnesses/codex/skills/<skill-name>` when practical.
-9. Run `just build` and inspect `<%- output_dir %>/codex/skills/<skill-name>/`.
-
-## Generated Output Contract
-
-- The Codex build merges `harnesses/codex/skills/` into the generated Codex skills directory, and copies `system/system.md` to the generated `AGENTS.md`.
-- Never repair generated Codex output by editing `<%- output_dir %>/codex/` directly; fix the source under `harnesses/codex/`, `skills/`, `commands/`, or `system/`, then rebuild.
+- Place Codex-only skills at `harnesses/codex/skills/{agent,user}/<skill-name>/SKILL.md` (use `skills/{agent,user}/` for cross-harness skills). Load `skill-writer` for authoring, metadata, and review rules.
+- A Codex-only skill sharing a name with a registry skill fails the build because Codex loads both `${CODEX_HOME:-~/.codex}/skills` and `~/.agents/skills`.
+- The build stages `system/system.md` to `AGENTS.md`, packages registry commands as explicit-invocation skills (`agents/openai.yaml`), merges harness skills, and leaves Codex's unmanaged `skills/.system/` untouched.
+- Validate changed Codex skills with `bun <%- repo_root %>/skills/agent/skill-writer/scripts/quick-validate.ts harnesses/codex/skills/{agent,user}/<skill-name>`, then run `just build` and inspect `<%- output_dir %>/codex/`.

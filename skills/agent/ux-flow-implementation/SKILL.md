@@ -4,7 +4,7 @@ description: Use when delivering filed UX flow redesigns as working software, in
 author: alexgorbatchev
 metadata:
   created_on: 2026-11-20 07:04
-  last_modified: 2026-11-29 23:36
+  last_modified: 2026-12-01 10:52
   status: current
 ---
 
@@ -48,19 +48,19 @@ Follow [waves](references/waves.md#deploy-verify-close): deploy accepted tickets
 
 ### 5. Turn owner feedback into tickets
 
-When the owner reports a problem with delivered UI, reproduce it, capture it across the matrix with audit-screen, file it in the epic with the owner's words quoted, and sweep the delivered screens for the same class of defect ([waves](references/waves.md#run-log)). Owner corrections that change a rule go into the project's instructions or the pattern reference, where the next units read them.
+When the owner reports a problem with delivered UI, reproduce it, capture it across the matrix with `audit-screen.ts`, and file it in the epic before the next wave starts with the owner's words quoted. If it reveals a class of defect, sweep the delivered screens for that class; prioritize those tickets ahead of remaining slices when controls are unusable or unreadable. Owner corrections that change a rule go into the project's instructions or the pattern reference, where later units read them.
 
 ## Scripts
 
-Run them with Bun as `bun <skill>/scripts/<name>.ts`, where `<skill>` is this skill's directory.
+Run with Bun as `bun <skill>/scripts/<name>.ts` (run with `--help` for flags).
 
 | Script | Use |
 | --- | --- |
-| `render-brief.ts --config <config> [--unit <key>] <ticket>...`; `--check` | Print a unit's brief from [the template](assets/unit-brief.md) and the config; validate the config |
-| `file-slices.ts --config <config> [--apply]` | List the slice tickets the plan and proposals describe; with `--apply`, create the epic once and file unfiled slices in dependency order, recording each in `slices.json` |
-| `capacity.ts --path <dir> [--floor-gib <n>] [--memory-floor <percent>]` | Measure load, memory, swap and free disk; exit 1 when another heavy unit would break a limit |
-| `audit-screen.ts (--url <url>\|--session <name>) [--viewport <w>x<h>]... [--color-scheme light\|dark\|both] [--ignore <selector>]... [--content <selector>] [--gap-limit <px>] [--shots <dir> --state <slug> [--phase before\|after] [--full-page]]` | Audit a screen across the matrix and save its viewport frames at scroll stops ([captures](references/visual-qa.md#captures)); report its density measurements; exits 1 on any failure ([measuring](references/visual-qa.md#measuring)) |
-| `review-frames.ts manifest --out <file> <dir>...`; `review-frames.ts check <manifest> <review> [--triaged]` | Build a blind review's frame manifest; check that a review accounts for every frame and every design item and, triaged, every finding and rule challenge |
+| `render-brief.ts` | Print a unit's brief from [the template](assets/unit-brief.md) and config; `--check` validates the config |
+| `file-slices.ts` | Dry-run lists slices from the plan and proposals; `--apply` creates the epic once and files unfiled slices in dependency order into `slices.json` |
+| `capacity.ts` | Measure load, memory, swap and free disk; exits 1 when another heavy unit would break a limit |
+| `audit-screen.ts` | Audit a screen across the matrix, save scroll-stop viewport frames (`--shots`, [captures](references/visual-qa.md#captures)) and report density; exits 1 on failure ([measuring](references/visual-qa.md#measuring)) |
+| `review-frames.ts` | `manifest` builds a blind-review frame manifest (exits 1 on missing cells); `check` verifies frame and design-item coverage and (`--triaged`) finding/challenge dispositions |
 
 ## Report
 

@@ -1,6 +1,6 @@
 # Rust justfile
 
-Rust implementation of the [task automation contract](../cli/best-practices.md#task-automation-justfile). Read that contract first for the required recipes and the read-only `check` rule. Adjust package selection and features to the supported configuration, as described in [Rust testing and releases](testing-and-releases.md).
+Rust implementation of the [task automation contract](../cli/best-practices.md#task-automation-justfile). Read that contract first for the required recipes and the read-only `check` rule. Adjust package selection and features to the supported configuration, as described in [Rust conventions](conventions.md#verification-and-releases).
 
 Drop `run` and `run-ai` for libraries without an executable. Replace `mytool` with the actual binary name.
 

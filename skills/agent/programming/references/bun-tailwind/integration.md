@@ -1,63 +1,46 @@
-# Bun Tailwind
+# Tailwind v4 and Bun integration
 
-Preserve the current Bun + Tailwind v4 architecture: Bun owns bundling, Tailwind is configured in CSS, and shared design tokens live in an exported stylesheet instead of a JavaScript config.
+Keep Tailwind v4 CSS-first with shared semantic tokens in an exported stylesheet. Apply Bun-specific plugin wiring only in Bun projects.
 
-## Read this first
+## Bun plugin registration
 
-Before changing Tailwind wiring, read `setup.md`. It captures the exact pattern already used in the Bun project this skill was derived from.
+Bun has two independent Tailwind plugin paths—when a repo uses both, wire both intentionally (`bunfig.toml` does not apply to manual `Bun.build()` calls):
 
-## Workflow
+- **`Bun.serve()` static/HTML routes:** register `bun-plugin-tailwind` in `bunfig.toml`:
 
-1. **Identify the build path first.**
-   - **`Bun.serve()` static/HTML routes:** configure `bun-plugin-tailwind` in `bunfig.toml` under `[serve.static].plugins`.
-   - **Manual `Bun.build()` calls:** import `bun-plugin-tailwind` in the build script and pass `plugins: [tailwindPlugin]`.
-   - **Published library consumption:** export the library theme stylesheet and document the consumer-side `@source` requirement.
+  ```toml
+  [serve.static]
+  plugins = ["bun-plugin-tailwind"]
+  ```
 
-2. **Keep Tailwind configuration CSS-first.**
-   - Start the entry stylesheet with `@import "tailwindcss";`.
-   - Use `@theme` for design tokens and `@source` for scan roots that Tailwind will not reliably discover automatically.
-   - Do **not** introduce `tailwind.config.*` unless forced by a legacy integration that cannot be expressed with Tailwind v4 CSS directives.
+- **Manual `Bun.build()` scripts:** import `bun-plugin-tailwind` and pass `plugins: [tailwindPlugin]`.
 
-3. **Separate theme tokens from app/demo entry CSS.**
-   - Put reusable semantic tokens in a standalone file such as `src/theme.css`.
-   - Use `@theme inline` when mapping Tailwind theme tokens to CSS custom properties.
-   - Import that theme file from app/demo stylesheets and from package consumer examples.
+## Stylesheet, theme tokens, and scanning
 
-4. **Handle scanning explicitly when code lives outside the immediate entrypoint tree.**
-   - Add `@source` lines for component source directories, demo directories, or published package output directories.
-   - This is mandatory for libraries: consumer apps will miss packaged utility classes unless their stylesheet scans the installed package.
+- **CSS-first config:** Start the entry stylesheet with `@import "tailwindcss";` and express tokens and scan roots with `@theme` and `@source`. Do not introduce `tailwind.config.*` unless forced by a legacy requirement CSS directives cannot satisfy; state the reason explicitly if you deviate.
+- **Shared theme tokens:** Define reusable semantic tokens in a standalone exported stylesheet (e.g., `src/theme.css`) using `@theme inline` mapped to `:root` CSS custom properties rather than hard-coding values in components. Import it from app/demo entry CSS and consumer examples.
+- **Explicit `@source` scanning:** Add `@source` directives for component sources, demos, or published package output directories outside the local entrypoint tree. Update `@source` lines whenever those paths move.
+- **Published libraries:** Export the theme stylesheet and document consumer wiring in README/install docs—without `@source` pointing at the built package in `node_modules`, consumers import successfully but ship missing utility classes:
 
-5. **Author components with utility classes, not bespoke CSS layers.**
-   - Keep styling in JSX/TSX class strings where practical.
-   - For conditional class composition, prefer a helper built from `clsx` + `tailwind-merge`.
-   - Keep raw CSS for tokens, resets, and exceptional cases where utilities are the wrong tool.
+  ```css
+  @import "tailwindcss";
+  @import "<package>/theme.css";
+  @source "../node_modules/<package>/dist";
+  ```
 
-6. **Validate the entire pipeline after every Tailwind change.**
-   - Run the repo's dev or build command.
-   - Confirm a CSS asset is emitted for Bun-built frontend assets.
-   - Verify classes used in components and demos are present in the output.
-   - If the package is consumable by other apps, verify the README or install docs still show the correct `@import` + `@source` instructions.
+  Keep these docs aligned whenever package output layout changes.
+- **Component styling:** Author components with utility classes in JSX/TSX; compose conditional or colliding classes through a `cn(...inputs)` helper built on `clsx` + `tailwind-merge`. Reserve raw CSS for tokens, resets, and cases where utilities do not fit.
 
-## Default decisions
+## Validation and reporting
 
-- Prefer **Tailwind v4 CSS directives** over JavaScript config.
-- Prefer **explicit `@source`** over hoping auto-detection finds non-local files.
-- Prefer a **shared exported `theme.css`** for libraries that expose Tailwind-styled components.
-- Prefer **duplicating plugin registration intentionally** when the repo uses both `bunfig.toml` and manual `Bun.build()` paths; they cover different bundling entrypoints.
+After Tailwind changes:
 
-## Red flags
+1. Run the project's dev or build command, confirm Bun emits a CSS asset for Bun-built frontend bundles, and verify component and demo utility classes appear in the built CSS.
+2. For consumable libraries, confirm README/install docs still match the exported theme path and `@source` output directory.
 
-- Tailwind classes exist in TSX but disappear from the built CSS.
-- `bunfig.toml` is configured, but a manual `Bun.build()` path forgot `plugins: [tailwindPlugin]`.
-- Theme tokens are hard-coded directly into components instead of routed through semantic CSS variables.
-- A library README tells consumers to import the package but forgets to tell them to scan the package output with `@source`.
-- A new `tailwind.config.js` appears even though Tailwind v4 CSS directives already cover the requirement.
+In your report, state:
 
-## Output expectations
-
-When you update a Bun + Tailwind project, report:
-
-- which bundling path you changed (`bunfig.toml`, manual `Bun.build()`, or both)
-- which stylesheet owns Tailwind import and sources
+- which bundling path changed (`bunfig.toml`, manual `Bun.build()`, or both)
+- which stylesheet owns the Tailwind `@import` and `@source` directives
 - where theme tokens live
-- how consumers must wire the package if this is a library
+- how consumers must wire the package (for libraries), and the reason for any deviation from this pattern

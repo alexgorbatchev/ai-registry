@@ -1,120 +1,37 @@
 # OpenCode Storage Format
 
-OpenCode currently stores session history in SQLite.
-Older installs may still have legacy JSON files.
+OpenCode stores session history in SQLite, with legacy JSON files on older installs.
 
-## Current Format (SQLite)
+## SQLite (`${XDG_DATA_HOME:-~/.local/share}/opencode/opencode.db`)
 
-### Location
+Core tables (alongside `opencode.db-shm` and `opencode.db-wal`):
 
-```text
-~/.local/share/opencode/
-├── opencode.db
-├── opencode.db-shm
-└── opencode.db-wal
-```
+- `project`: `id`, `worktree` (normalized git worktree root, or `/` for global), `name`, `sandboxes`
+- `session`: `id` (`ses_*`), `project_id`, `parent_id` (`NULL` = main session; non-null = subagent), `directory`, `title`, `time_created`, `time_updated`
+- `message`: `id` (`msg_*`), `session_id`, `time_created`, `data` (JSON blob)
+- `part`: `id` (`prt_*`), `message_id`, `session_id`, `time_created`, `data` (JSON blob)
 
-### Core Tables
+JSON fields inside `message.data` (`json_extract(message.data, ...)`):
 
-- `project`
-  - `id`
-  - `worktree` (normalized git worktree root, or `/` for the global project)
-  - `name`
-  - `sandboxes`
-- `session`
-  - `id` (session id, e.g. `ses_xxx`)
-  - `project_id`
-  - `parent_id` (`NULL` for main sessions, set for subagent sessions)
-  - `directory`
-  - `title`
-  - `time_created`, `time_updated`
-- `message`
-  - `id` (message id, e.g. `msg_xxx`)
-  - `session_id`
-  - `data` (JSON blob; includes `role`, model metadata, cost, token counts, timing, cwd/root paths)
-- `part`
-  - `id` (part id, e.g. `prt_xxx`)
-  - `message_id`
-  - `session_id`
-  - `data` (JSON blob; includes `type`, `text`, tool payloads)
+- Role: `$.role` (`user` or `assistant`)
+- Model and cost (assistant): `$.modelID`, `$.providerID`, `$.cost`
+- Timing (assistant): `$.time.created`, `$.time.completed`
+- Tokens: `$.tokens.input`, `$.tokens.output`, `$.tokens.cache.read`, `$.tokens.cache.write`, `$.tokens.total`
 
-### Additional JSON Fields Used by Session Reporting
+JSON fields inside `part.data` (`json_extract(part.data, ...)`):
 
-- Assistant message cost: `json_extract(message.data, '$.cost')`
-- Assistant model: `json_extract(message.data, '$.modelID')`, `json_extract(message.data, '$.providerID')`
-- Assistant timing: `json_extract(message.data, '$.time.created')`, `json_extract(message.data, '$.time.completed')`
-- Token totals:
-  - `json_extract(message.data, '$.tokens.input')`
-  - `json_extract(message.data, '$.tokens.output')`
-  - `json_extract(message.data, '$.tokens.cache.read')`
-  - `json_extract(message.data, '$.tokens.cache.write')`
-  - `json_extract(message.data, '$.tokens.total')`
-- Tool call name: `json_extract(part.data, '$.tool')`
-- Optional MCP/server metadata when present: `json_extract(part.data, '$.server')` and `json_extract(part.data, '$.state.metadata.*')`
+- Content: `$.type` (`text`, `tool`, etc.), `$.text`
+- Tool and optional MCP metadata: `$.tool`, `$.server`, `$.state.metadata.*`
 
-### JSON Fields Used by This Skill
+When reconstructing multi-part messages, join `session -> message -> part` and order by `m.time_created, p.time_created`.
 
-- User message role: `json_extract(message.data, '$.role') = 'user'`
-- Text parts: `json_extract(part.data, '$.type') = 'text'`
-- Text content: `json_extract(part.data, '$.text')`
-
-### Useful Queries
-
-Count main sessions:
-
-```sql
-SELECT COUNT(*)
-FROM session
-WHERE parent_id IS NULL;
-```
-
-Count user messages (main sessions only):
-
-```sql
-SELECT COUNT(*)
-FROM message m
-JOIN session s ON s.id = m.session_id
-WHERE s.parent_id IS NULL
-  AND json_extract(m.data, '$.role') = 'user';
-```
-
-Extract user text payloads:
-
-```sql
-SELECT
-  s.id AS session_id,
-  COALESCE(s.title, 'untitled') AS session_title,
-  m.id AS message_id,
-  m.time_created AS timestamp,
-  json_extract(p.data, '$.text') AS text
-FROM session s
-JOIN message m ON m.session_id = s.id
-JOIN part p ON p.message_id = m.id
-WHERE s.parent_id IS NULL
-  AND json_extract(m.data, '$.role') = 'user'
-  AND json_extract(p.data, '$.type') = 'text'
-ORDER BY m.time_created, p.time_created;
-```
-
-## Legacy Format (JSON Files)
-
-Some older OpenCode versions wrote files under:
+## Legacy JSON (`${XDG_DATA_HOME:-~/.local/share}/opencode/storage/`)
 
 ```text
-~/.local/share/opencode/storage/
+storage/
 ├── session/{project_id}/{session_id}.json
 ├── message/{session_id}/{message_id}.json
 └── part/{message_id}/{part_id}.json
 ```
 
-Legacy key fields:
-
-- `session.parentID`: `null` means main session
-- `message.role`: `user` or `assistant`
-- `part.type`: `text`, `tool`, etc.
-- `part.text`: text payload for `type = text`
-
-## Notes
-
-- The extraction script in this skill prefers SQLite and only falls back to legacy JSON storage if needed.
-- For large analyses, always chunk output and pass chunk paths to subagents (do not inline full transcripts).
+Key casing quirk: legacy JSON uses camelCase `session.parentID` (`null` = main session) instead of SQLite's snake_case `parent_id`, with `message.role`, `message.time.created`, `part.type`, and `part.text`.

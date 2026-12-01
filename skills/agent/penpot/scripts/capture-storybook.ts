@@ -20,7 +20,34 @@ import { extname, join, resolve } from "node:path";
 type Variant = { name: string; globals: Record<string, string>; query: string };
 type Story = { id: string; title: string; name: string; importPath: string; type: string };
 
+const USAGE = `Usage (run from the project that has Playwright installed):
+  bun capture-storybook.ts --static <storybook-static dir> --out <dir> \\
+    [--variant <name>=<globals>]... [--filter <story id regex>] \\
+    [--concurrency 6] [--width 640] [--scale 2] [--settle 250]
+
+Options:
+  --static <dir>             Static Storybook build directory (required)
+  --out <dir>                Output directory for PNGs and manifests (required)
+  --variant <name>=<globals> Repeatable; Storybook URL globals syntax (e.g. dark=theme:dark;density:comfortable).
+                             Without --variant, captures one "default" variant with initial globals.
+  --filter <regex>           Filter story IDs by regex
+  --concurrency <n>          Parallel browser contexts (default: 6)
+  --width <px>               Viewport width in CSS px (default: 640)
+  --scale <n>                Device scale factor (default: 2)
+  --settle <ms>              Post-render settle delay in ms (default: 250)
+  -h, --help                 Show this help and exit
+
+Behavior:
+  Renders initial story state (embed=true disables play functions), crops to painted content + 16px padding
+  (full page when empty), and reuses existing PNGs so reruns capture only missing/failed stories.
+  Writes <out>/<variant>/<story id>.png, <out>/manifest.json, and <out>/failures.json.
+  Exits 0 on success, 1 when any story fails.`;
+
 function parseArgs(argv: string[]) {
+  if (argv.includes("-h") || argv.includes("--help")) {
+    console.log(USAGE);
+    process.exit(0);
+  }
   const options = { staticDir: "", outDir: "", variants: [] as Variant[], filter: "", concurrency: 6, width: 640, scale: 2, settle: 250 };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];

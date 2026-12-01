@@ -12,7 +12,19 @@
  */
 import { join, normalize, resolve, sep } from "node:path";
 
-const [dirArgument, portArgument = "47831"] = process.argv.slice(2);
+const USAGE = `Usage:
+  bun serve-assets.ts <dir> [port=47831]
+
+Serves <dir> on http://127.0.0.1:<port> with CORS and Private Network Access headers for Penpot plugin fetch().
+Requests for <path>.b64 return <path> as base64 text; JSON files are served as-is.
+Paths cannot escape <dir>. Logs each request to stdout.`;
+
+const args = process.argv.slice(2);
+if (args.includes("-h") || args.includes("--help")) {
+  console.log(USAGE);
+  process.exit(0);
+}
+const [dirArgument, portArgument = "47831"] = args;
 if (!dirArgument) {
   console.error("usage: bun serve-assets.ts <dir> [port]");
   process.exit(1);

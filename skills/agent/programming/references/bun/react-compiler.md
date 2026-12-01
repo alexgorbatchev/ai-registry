@@ -1,77 +1,31 @@
 # React Compiler with Bun
 
-Bun natively integrates the upstream Rust port of the React Compiler into its bundler engine (Bun 1.4+). It automatically optimizes components and hooks with memo caches without Babel, `@babel/core`, or `babel-plugin-react-compiler`.
+Bun 1.4+ integrates the upstream Rust port of the React Compiler into its bundler—do not install Babel, `@babel/core`, or `babel-plugin-react-compiler`.
 
----
+## Production bundling
 
-## 1. Production Bundling (`Bun.build` & CLI)
+Enable via `bun build ./index.html --outdir ./dist --react-compiler` or `Bun.build({ ..., reactCompiler: true })`.
 
-### CLI
-```bash
-bun build ./index.html --outdir ./dist --react-compiler
-```
+- `target: "browser"` defaults to `reactCompilerOutputMode: "client"` (memo cache).
+- `target: "bun"` or `"node"` defaults to `reactCompilerOutputMode: "ssr"` (omits `useMemoCache`).
+- Override explicitly with `reactCompilerOutputMode: "client" | "ssr"`.
 
-### Programmatic API (`Bun.build`)
-Pass `reactCompiler: true` to compile with native memoization:
+## Dev server static routing (`Bun.serve`)
 
-```ts
-const result = await Bun.build({
-  entrypoints: ["./index.html"],
-  outdir: "./dist",
-  target: "browser",
-  minify: true,
-  reactCompiler: true,
-});
+`Bun.serve({ routes })` HTML routes do **not** apply `reactCompiler: true` by default. Without a plugin, components lacking manual `useMemo`/`useCallback` hit dev/prod parity bugs (e.g., `useEffect` re-run loops and referential instability).
 
-for (const log of result.logs) {
-  const loc = log.position ? `${log.position.file}:${log.position.line}:${log.position.column}: ` : "";
-  if (log.level === "error") console.error(`${loc}${log.message}`);
-  else if (log.level === "warning") console.warn(`${loc}${log.message}`);
-  else console.info(`${loc}${log.message}`);
-}
+Register a transform plugin in `bunfig.toml`:
 
-if (!result.success) {
-  process.exitCode = 1;
-}
-```
-
-### Compiler Target & Output Mode
-- When `target: "browser"` is set, Bun defaults to client memoization mode (`reactCompilerOutputMode: "client"`).
-- When `target: "bun"` or `target: "node"` is set, Bun defaults to SSR mode (`reactCompilerOutputMode: "ssr"`), which omits the memo cache (`useMemoCache`).
-- Explicitly override when needed via `reactCompilerOutputMode: "client" | "ssr"`.
-
----
-
-## 2. Dev Server Static Routing (`Bun.serve`)
-
-When serving static frontend routes with `Bun.serve({ routes: { "/": page } })`, Bun's HTML router does not natively apply `reactCompiler: true` by default.
-
-To prevent dev/prod parity bugs (such as `useEffect` re-run loops, referential instability, or scene thrashing that occur when components lack manual `useMemo`/`useCallback`), compile components through a bundler plugin in `bunfig.toml`.
-
-### Step 1: Configure `bunfig.toml`
 ```toml
 [serve.static]
 plugins = ["./src/server/reactCompilerPlugin.ts"]
 env = "disable"
 ```
 
-### Step 2: Create the Plugin (`reactCompilerPlugin.ts`)
-The plugin runs Bun's native compiler transform per file and falls back gracefully on syntax or compiler errors so the dev server remains active:
+Run `Bun.build` per file with `external: ["*"]` and return `undefined` on compiler or syntax errors so Bun falls back to its default loader and keeps the dev server alive:
 
 ```ts
 import type { BunPlugin } from "bun";
-
-function isBuildMessage(item: unknown): item is BuildMessage | ResolveMessage {
-  return typeof item === "object" && item !== null && "message" in item && "level" in item;
-}
-
-function printBuildLog(log: BuildMessage | ResolveMessage): void {
-  const loc = log.position ? `${log.position.file}:${log.position.line}:${log.position.column}: ` : "";
-  const text = `${loc}${log.message}`;
-  if (log.level === "error") console.error(text);
-  else if (log.level === "warning") console.warn(text);
-  else console.info(text);
-}
 
 export const reactCompilerPlugin: BunPlugin = {
   name: "react-compiler",
@@ -85,21 +39,14 @@ export const reactCompilerPlugin: BunPlugin = {
           target: "browser",
           external: ["*"],
         });
-        for (const log of result.logs) printBuildLog(log);
+        for (const log of result.logs) console[log.level === "error" ? "error" : log.level === "warning" ? "warn" : "info"](log);
         if (!result.success || !result.outputs[0]) return undefined;
-        const contents = await result.outputs[0].text();
-        return { contents, loader: args.path.endsWith("x") ? "tsx" : "ts" };
+        return { contents: await result.outputs[0].text(), loader: args.path.endsWith("x") ? "tsx" : "ts" };
       } catch (error) {
-        if (error instanceof AggregateError) {
-          for (const item of error.errors) {
-            if (isBuildMessage(item)) printBuildLog(item);
-            else console.error(item instanceof Error ? item.message : String(item));
-          }
-        } else {
-          console.error(error instanceof Error ? error.message : String(error));
-        }
-        // Returning undefined tells Bun to fall back to its default loader,
-        // keeping the server alive and letting native error reporting handle syntax issues.
+        // Bun.build throws AggregateError containing BuildMessage/ResolveMessage items.
+        // Returning undefined falls back to Bun's default loader so syntax errors keep the server alive.
+        const items = error instanceof AggregateError ? error.errors : [error];
+        for (const item of items) console.error(item);
         return undefined;
       }
     });
@@ -109,38 +56,31 @@ export const reactCompilerPlugin: BunPlugin = {
 export default reactCompilerPlugin;
 ```
 
----
+## Required React Policy
 
-## 3. Required React Policy
+Every React project must use **`@alexgorbatchev/typescript-ai-policy`** through its shared Oxfmt and Oxlint config factories; installing the dependency alone does not enable the policy. Read the [package README](https://github.com/alexgorbatchev/typescript-ai-policy#readme) and installed peer dependencies before configuring it.
 
-Every React project must use **`@alexgorbatchev/typescript-ai-policy`** through its shared Oxfmt and Oxlint config factories. Installing the dependency alone does not enable the policy. Read the [package documentation](https://github.com/alexgorbatchev/typescript-ai-policy#readme) and the installed package's peer dependencies before configuring it.
-
-### Install
 ```bash
 bun add -D @alexgorbatchev/typescript-ai-policy oxlint oxfmt ts-unused
 ```
 
-Record these as `package.json` devDependencies and commit the lockfile. Keep compatible TypeScript and Bun type dependencies installed as required by the project.
+Record these in `package.json` `devDependencies`, commit the lockfile, and keep compatible TypeScript and `@types/bun` dependencies installed.
 
-### Configure `oxlint.config.ts`
+Create `oxlint.config.ts` and `oxfmt.config.ts`:
+
 ```ts
+// oxlint.config.ts
 import createOxlintConfig from "@alexgorbatchev/typescript-ai-policy/oxlint-config";
-
 export default createOxlintConfig();
-```
 
-### Configure `oxfmt.config.ts`
-```ts
+// oxfmt.config.ts
 import createOxfmtConfig from "@alexgorbatchev/typescript-ai-policy/oxfmt-config";
-
 export default createOxfmtConfig(() => ({}));
 ```
 
-Replace superseded `.oxlintrc.json` and `.oxfmtrc.json` configurations after transferring applicable project settings through the factories. Consumer lint configuration is extension-only: do not override shared rules, replace the factories with copied rules, or use lint-disable comments to bypass policy findings. Configure only justified exclusions for generated or third-party files.
-
-### Use the shared configs in every formatting and lint recipe
-
-Replace the formatting and lint recipes from the [Bun justfile](justfile.md) with these; keep its `typecheck`, `unused`, and `test` recipes:
+- Remove superseded `.oxlintrc.json` and `.oxfmtrc.json` after transferring applicable project settings through the factories.
+- Consumer lint config is extension-only: do not override shared rules, replace factories with copied rules, or add lint-disable comments to bypass policy findings. Exclude only justified generated or third-party files.
+- Replace the `fmt`, `fmt-check`, `lint`, and `fix` recipes from [Bun justfile](justfile.md) with the policy-backed recipes below (keeping `typecheck`, `unused`, `test`, and `check`). Run under `bun run --bun` so TypeScript config entrypoints load, do not maintain a second lint/format stack, and add `build`/`dev` recipes pointing directly at the project's build and server entrypoints:
 
 ```justfile
 fmt:
@@ -157,22 +97,4 @@ fix:
     bun run --bun oxfmt --config oxfmt.config.ts .
 
 check: fmt-check lint typecheck unused test
-```
-
-Run the tools under Bun to load the TypeScript config entrypoints. The formatting and lint checks above enforce the shared policy as part of `just check`; do not maintain a second standalone lint/format stack.
-
----
-
-## 4. Development Tasks (`just check`)
-
-Use the quality recipes from the [Bun justfile](justfile.md) with the policy-backed replacements above. Select affected formatting, lint, type, unused-code, and test recipes under [testing and coverage](../testing-and-coverage.md); run aggregate `just check` when its full scope applies.
-
-Add build and development recipes that run the project's actual entrypoints directly. For a project using `src/build/buildClient.ts` and `src/server/startServer.ts`:
-
-```justfile
-build:
-    bun src/build/buildClient.ts
-
-dev:
-    bun --hot src/server/startServer.ts
 ```

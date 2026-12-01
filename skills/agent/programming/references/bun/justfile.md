@@ -1,6 +1,6 @@
 # Bun justfile
 
-Bun implementation of the [task automation contract](../cli/best-practices.md#task-automation-justfile). Read that contract first for the required recipes and the read-only `check` rule. Tool selection, the `unused` requirement, and tool invocation rules are in [Bun runtime: Linting & Formatting](runtime.md#linting--formatting); React projects replace the formatting and lint recipes as described in [Bun React Compiler](react-compiler.md#3-required-react-policy).
+Bun implementation of the [task automation contract](../cli/best-practices.md#task-automation-justfile). Read that contract first for the required recipes and the read-only `check` rule. Tool selection, the `unused` requirement, and tool invocation rules are in [Bun runtime: Linting & Formatting](runtime.md#linting--formatting); React projects replace the formatting and lint recipes as described in [Bun React Compiler](react-compiler.md#required-react-policy).
 
 This TypeScript template requires installed `oxlint`, `oxfmt`, `ts-unused`, `typescript`, and `@types/bun` development dependencies, a `tsconfig.json`, and behavioral tests. Drop `run`, `run-ai`, and `build` for libraries without an executable. Replace `src/cli.ts` and `mytool` with the actual entrypoint and binary name.
 

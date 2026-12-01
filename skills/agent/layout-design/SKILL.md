@@ -4,59 +4,43 @@ description: Use when redesigning, optimizing, or reviewing interface layouts, i
 author: alexgorbatchev
 metadata:
   created_on: 2026-11-11 14:59
-  last_modified: 2026-11-11 14:59
+  last_modified: 2026-12-01 10:58
   status: current
 ---
 
-# Layout design
+Optimize the interface around the user's work rather than current component boxes; preserve its visual language while reconsidering proportions, grouping, and placement.
 
-Optimize the interface around the user's work, not around the current component boxes. Preserve its visual language while reconsidering proportions, grouping, and placement.
+This skill owns layout decisions and visual critique. It does not authorize implementation from a review-only request or expand a layout task into new product behavior; pure illustration, branding, and image generation are out of scope. Engineering validation, screenshot capture and delivery, task tracking, and integration belong to `programming` and the applicable capture skill (if unavailable, consult project instructions and capture-tool docs; report missing evidence without claiming visual acceptance).
 
-This skill owns layout decisions and visual critique. It does not authorize implementation from a review request or expand a layout task into new product behavior. Pure illustration, branding, and image generation are outside its scope. Engineering validation, screenshot capture and delivery, task tracking, and integration remain with the applicable project workflow; use `programming` and the applicable capture skill when available. If unavailable, consult project instructions and capture-tool documentation; report missing evidence without claiming visual acceptance.
+## Establish constraints
 
-## Establish the design constraints
+1. Identify the deliverable (critique, visual exploration, or implemented UI). Honor explicit limits such as exploration without tests without treating them as proof of functional correctness or carrying them into production implementation.
+2. Inspect the rendered interface and component/theme source; start from the existing design vocabulary unless a visual-language change was requested.
+3. Derive primary tasks, frequent/occasional actions, readouts, and dev utilities from existing behavior and feedback. Do not invent features or data to improve a composition; label illustrative content and proposed controls.
+4. Identify the accepted baseline, target viewports, representative content, and concrete complaint, stating the intended improvement in observable terms. Ask only for missing decisions that materially change the design; otherwise proceed with stated assumptions.
 
-1. Identify whether the deliverable is a critique, visual exploration, or implemented UI. Honor explicit limits such as exploration without tests. Do not treat those limits as proof of functional correctness or silently extend them to later production implementation.
-2. Inspect the current rendered interface and its component/theme source. Identify the typography, spacing scale, colors, borders, surfaces, icon style, control states, and responsive conventions already in use. Start from that vocabulary unless a visual-language change was requested.
-3. Establish the primary task, frequent actions, occasional actions, readouts, and development utilities. Use existing behavior and user feedback; do not invent features or data to make a composition attractive. Label illustrative content and proposed controls.
-4. Identify the accepted baseline, target viewports, representative content, and the concrete complaint. State the intended improvement in observable terms: more usable content area, a control beside its readout, aligned labels, or a secondary action removed from the primary path. Ask only for missing decisions that materially change the design; otherwise proceed with stated assumptions.
+## Compose for task and space
 
-## Compose by task and available space
+- Allocate space to the primary working area first; compare side-by-side vs stacked layouts by remaining content width and height (a shorter toolbar loses if side panels starve the workspace).
+- Place controls with the object or readout they affect inside clear groups; eliminate floating buttons, orphan labels, and catch-all utility bars.
+- Preserve design tokens, not accidental component dimensions — resize, reorient, and reflow instead of moving the same oversized boxes around.
+- Align group edges and label baselines on a shared grid (intrinsic sizing for content, bounded sizing for controls, flexible space for the workspace). Audit fixed widths, stretched rows, nested padding, and `space-between` for unexplained voids; remove wrapper gaps at intended edges while keeping legitimate empty states and internal padding.
+- Size controls consistently by role while preserving usable pointer/touch targets and visible keyboard focus when increasing density.
+- Size groups for real labels and states: reflow or regroup before shrinking text or truncating ordinary action names; reserve truncation for genuinely variable content with access to the full value.
+- Keep units, selected values, toggles, and actions consistently labeled and visually distinct; carry group borders and shared separators cleanly through their intended span.
+- Keep occasional and dev-only controls accessible via existing disclosure patterns without hiding frequent actions to improve a screenshot.
+- Preserve contrast, selected/disabled distinctions, and non-color state cues; never fabricate persistent colors or states the underlying model cannot support.
 
-- Map each control to the object or state it affects. Place editing actions with their readouts and contextual controls with their content. Give every control a clear group; avoid floating buttons, orphan labels, and utility bars that collect unrelated actions.
-- Allocate space to the primary working area first. Compare side-by-side and stacked arrangements using the actual remaining content width and height. A shorter toolbar is not an improvement if its side panels make the main workspace unusable.
-- Preserve design tokens, not accidental component dimensions. Change widths, heights, orientation, and composition deliberately. Moving the same oversized rectangles around is not layout optimization.
-- Build a shared grid with aligned group edges and label baselines. Use intrinsic sizing for content, bounded sizing for controls, and flexible space for the work area. Look for fixed widths, stretched rows, nested padding, and space-between distribution that create unexplained gaps.
-- Make control size consistent by role. Primary actions may deserve larger targets; secondary actions should be quieter. Avoid both arbitrary size differences and making every button equally prominent. Keep practical pointer/touch targets and visible keyboard focus when increasing density.
-- Size groups for their real labels and states. Reflow or change grouping before shrinking text, truncating ordinary action names, or compressing controls. Reserve truncation for genuinely variable content and retain a way to access the full value.
-- Keep labels consistently positioned within comparable groups. Make units, selected values, toggles, and actions distinguishable; an unexplained number or decorative-looking action is not a compact interface.
-- Use borders and surfaces to communicate actual groups. Carry shared separators through their intended span. Remove wrapper gaps around content meant to meet an edge, while preserving useful internal padding and legitimate empty content states.
-- Keep occasional and development-only controls accessible but subordinate, using existing disclosure patterns where appropriate. Do not hide frequent actions merely to improve a screenshot.
-- Use color to express real state or identity. Preserve contrast, selected/disabled distinctions, and non-color identification. Do not fabricate persistent colors or states that the underlying model cannot support.
-- Borrow useful interaction patterns from familiar domain tools without importing their branding or assuming their limitations are requirements.
+## Iterate on the accepted direction
 
-## Iterate without losing the accepted direction
+- Keep the user's selected structure and version names as baseline; change only the discussed aspects instead of restarting the composition, and track each specific critique through the next render.
+- For requested variants, vary meaningful structural decisions (placement, orientation, space allocation) while holding theme, data, viewport, and state comparable; repair weak candidates before presenting.
+- Separate visual exploration from implementation evidence: explicitly note in the handout when static markup, browser-only rearrangements, or illustrative controls do not prove component lifecycle, persistence, or compatibility.
 
-1. Keep the user's selected structure and version names as the baseline. Change the aspects under discussion; do not restart the composition with each comment.
-2. When variants are requested, vary meaningful structural decisions such as group placement, orientation, or space allocation. Hold theme, data, viewport, and state comparable. Produce the requested number, but repair weak candidates before presenting them.
-3. Prefer one coherent refinement when the user has selected a direction. Track the specific critique through the next render; a change elsewhere does not resolve it.
-4. Keep visual exploration separate from implementation evidence. Browser-only rearrangements, static markup, and illustrative controls can communicate a design, but do not establish working component lifecycle, interactions, persistence, or compatibility. Identify these limits in the handout.
+## Review and deliver
 
-## Review the rendered result
+Inspect actual captured images (not just source or DOM dimensions) against the baseline and requested improvement, in order: (1) whole composition and workspace share, (2) group alignment, ownership, and borders, (3) label readability, control sizing, focus, and state clarity, and (4) narrow viewports, long content, empty/populated, and selected/disabled states. Re-check the whole composition after local fixes, recapture, and inspect the final images — rendering, screenshot creation, or a passing build does not establish visual acceptance.
 
-Inspect the actual captured images, not just source code or element dimensions. Compare against the baseline and the specific requested improvement in this order:
+For review-only work, report concrete defects and proposed fixes without editing. For authorized implementation, repair clear in-scope defects and escalate product tradeoffs. If rendering is blocked, continue useful source work, state what could not be inspected, and never mark the design visually verified.
 
-| Pass | Inspect | Repair before handout |
-| --- | --- | --- |
-| Whole composition | Primary workspace, hierarchy, balance, useful density at target widths | Large unexplained voids, overdominant secondary controls, sidebars consuming the work area |
-| Groups | Shared edges, grid rhythm, ownership of each action, continuous separators | Floating actions, unrelated controls bundled together, inconsistent padding or broken borders |
-| Controls and content | Label baselines, sizes by role, readable values, states and focus | Squeezed labels, ambiguous actions, clipped content, inconsistent targets or unreadable color |
-| Responsive and state changes | Narrow layout, representative long content, empty/populated and selected/disabled states where affected | Overflow, overlaps, lost actions, unexpected wrapping, density achieved only with ideal fixture data |
-
-Use measurements to investigate a visible problem, not as a substitute for judgment. Check the whole composition again after local fixes: widening one group may squeeze its neighbor. Recapture after repairs and inspect those final images. Successful rendering, screenshot creation, or a passing build does not establish visual acceptance.
-
-For review-only work, report concrete defects and proposed corrections without editing. For authorized implementation, repair clear defects within scope; surface product decisions and tradeoffs that require a choice. If the rendering environment is blocked, continue source-level work where useful, state what could not be inspected, and do not label the design visually verified.
-
-## Deliver the reviewed result
-
-Show the final comparable visual evidence through the project's delivery workflow, with stable variant names and the chosen baseline identified. Explain the few decisions that materially improve the layout and any remaining tradeoff. State whether the result is a visual study or implemented behavior, and distinguish visual inspection from executed functional checks. Do not bury a screenshot behind a claim that it was reviewed; make it available for the user to judge.
+Deliver comparable final visual evidence through the project's delivery workflow with stable variant names and the chosen baseline identified, explaining the key decisions, remaining tradeoffs, study vs implemented status, and visual vs functional check status. Never bury a screenshot behind a claim that it was reviewed.

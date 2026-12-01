@@ -1,88 +1,41 @@
 # Engineering Design Docs
 
-Produce docs that another engineer can implement without design interpretation. Prefer exact contracts over recommendations.
+Produce docs another engineer can implement without design interpretation. Prefer exact contracts over recommendations.
 
-## Default output path
+## Path and lifecycle
 
-- Write new engineering design docs to `<%- env("DOCS_INTERNAL_DIR", "docs/internal") %>/eng-designs/<topic>.md`.
-- Derive `<topic>` from the feature, subsystem, or initiative name and use descriptive `kebab-case`.
-- Start the design doc with `created_on`, `last_modified`, and `status` YAML frontmatter so the doc follows the internal-doc lifecycle contract defined in the `docs-writer` skill.
-- When tightening an existing design doc, keep its canonical path unless the user explicitly asks to move it.
+- Write new designs to `<%- env("DOCS_INTERNAL_DIR", "docs/internal") %>/eng-designs/<topic>.md` (`kebab-case`) with the internal-document YAML frontmatter from [SKILL.md](../SKILL.md). Keep an existing design's canonical path when hardening it unless explicitly asked to move it.
+- **Implemented**: Promote/move to `<%- env("DOCS_INTERNAL_DIR", "docs/internal") %>/references/` as maintained reference documentation.
+- **Superseded**: Move to `<%- env("DOCS_INTERNAL_DIR", "docs/internal") %>/eng-designs/archived/<topic>.md`, preserve `created_on`, update `last_modified`, set `status: archived`, mark the archived state prominently, and link the replacement doc if one exists.
 
-## Implemented and superseded design docs
+## Workflow
 
-- Refer to the baseline `docs-writer` skill for overall internal documentation lifecycle rules.
-- **When implemented:** When an engineering design is fully implemented, follow the `Completed Engineering Designs Rule` in the baseline `docs-writer` skill to promote and move the completed document to `<%- env("DOCS_INTERNAL_DIR", "docs/internal") %>/references/` as long-term, maintained reference documentation.
-- **When superseded:** If a design is superseded or no longer the active design reference (and is not promoted to references/), archive the design document by moving it to `<%- env("DOCS_INTERNAL_DIR", "docs/internal") %>/eng-designs/archived/<topic>.md`.
-- Preserve `created_on`, update `last_modified`, and set `status: archived` in the frontmatter of any archived design document.
-- Make the archived state obvious in the document and point to the replacement doc when one exists.
+- **Drafting new**: Read [the engineering design template](../assets/eng-designs-template.md), capture the verified current-system baseline before describing target state, and fill every required section with chosen implementation details.
+- **Hardening existing**: Audit for ambiguity first; replace soft language, unresolved choices, wildcards, and prose-only contracts while preserving product decisions.
 
-## Choose the mode
+Execution order:
 
-1. **Draft a new design doc**
-   - Read `assets/eng-designs-template.md`.
-   - Capture the current-system baseline before describing the target state.
-   - Fill every required section with chosen implementation details.
-2. **Harden an existing design doc**
-   - Audit for ambiguity first.
-   - Replace soft language, unresolved choices, wildcards, and prose-only contracts.
-   - Keep product decisions intact while making implementation exact.
+1. Lock objective, scope, and explicit non-goals.
+2. Inspect current code and record the verified baseline separately from target-state requirements.
+3. Convert product decisions into chosen engineering decisions (rejecting the main wrong alternatives).
+4. Specify exact files/modules (no wildcards when knowable), DB schema/migrations, TypeScript request/response/event/persisted types (not prose), runtime state transitions, validation/repair behavior, and UI interaction rules.
+5. Define risk-minimizing implementation order, test coverage, out-of-scope rejection list, and an objectively verifiable definition of done.
+6. Run the **Ambiguity sweep**, then run a mandatory review pass using an independent review workflow or review subagent, resolving every identified issue until a completely clean review is returned.
 
-## Follow this workflow
+## Exactness and decision rules
 
-1. Lock the objective, scope, and explicit non-goals.
-2. Read the current implementation and record the baseline separately from the proposed design.
-3. Turn product decisions into chosen engineering decisions.
-4. Specify exact files, modules, routes, types, schema changes, validation rules, and UI/runtime behavior.
-5. Define request/response contracts as TypeScript types, not prose bullets.
-6. Define implementation order that minimizes integration risk.
-7. Define tests and a concrete definition of done, including a mandatory review pass.
-8. Run an ambiguity sweep, then perform a mandatory review pass using an independent review workflow or review subagent, resolving all identified feedback/issues until a completely clean review is returned.
+- Never write a recommendation memo or architectural choice menu when asked for an engineering design.
+- Replace soft verbs (`should`, `may`, `recommended`, `suggested`, `ideally`) with hard requirements (`must`, `must not`) for in-scope behavior; use future phrasing only for explicit out-of-scope items.
+- Do not use placeholder phrases (`if needed`, `for example`, `etc.`, `and more`) or vague verbs (`support X` without exact request, response, and state semantics) in core implementation sections.
+- Do not use wildcard paths (`foo/*`) when exact files are knowable, do not describe new endpoints in prose alone, do not mix baseline facts with target requirements, and do not preserve earlier ambiguity or stale codebase assumptions.
+- Make routine implementation choices within authorized requirements and established architecture. When a material product or architecture decision remains unresolved, record the exact question, suspend only the dependent sections and work, and continue independent authorized work without inventing requirements.
 
-## Enforce these rules
+## Ambiguity sweep
 
-- Do not write a recommendation memo when the user asked for an engineering design.
-- Do not leave architectural choices as menus.
-- Do not use `should`, `may`, `recommended`, `suggested`, `ideally`, or similar soft language for in-scope implementation behavior.
-- Do not use wildcards in file plans such as `foo/*` when exact files are knowable.
-- Do not describe new endpoints only in prose.
-- Do not mix current baseline facts with target-state requirements.
-- Do not keep stale assumptions after the codebase changes.
-- Do not preserve ambiguity just because an earlier doc was vague.
-- Make routine implementation choices within the authorized requirements and established architecture. If a material product or architecture decision remains unresolved, record the exact question and suspend only the sections and dependent work requiring that decision. Continue independent authorized work without inventing the missing requirement.
+Before submitting for review, verify none of these remain:
 
-## Make the doc implementation-ready
-
-Include exact decisions for:
-- file and module layout
-- DB tables, columns, indexes, and migration rules
-- request/response/event contracts
-- persisted data shapes and TypeScript types
-- runtime state transitions
-- validation and repair behavior
-- UI composition and interaction rules
-- implementation order
-- test coverage
-- out-of-scope items to reject during implementation review
-- definition of done, including a mandatory clean review pass using a review subagent
-
-## Run the ambiguity sweep
-
-Check for these failure modes:
-- soft verbs instead of hard requirements
-- duplicated or conflicting contracts across sections
-- API sections written as prose instead of types
-- wildcard paths where exact file lists are possible
-- placeholder phrases like `if needed`, `for example`, or `etc.` in core implementation sections
-- phrases like `support X` without exact request, response, or state semantics
-- undefined ownership for data updates, persistence, or validation
-- unresolved naming mismatches between frontend, backend, and schema sections
-- outdated baseline text that no longer matches the repository
-
-## Use the reference
-
-Read `assets/eng-designs-template.md` when:
-- drafting a new doc from scratch
-- replacing vague sections with exact contracts
-- converting prose API descriptions into TypeScript types
-- performing the final ambiguity sweep
+- Soft verbs, placeholder phrases, wildcard file plans, or prose-only API contracts.
+- Duplicated or conflicting contracts across sections.
+- Undefined ownership for data updates, persistence, or validation.
+- Naming mismatches across frontend, backend, and schema sections.
+- Outdated baseline claims that no longer match the repository.

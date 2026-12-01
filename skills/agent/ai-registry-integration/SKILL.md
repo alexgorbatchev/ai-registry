@@ -4,216 +4,73 @@ description: Use when creating, reviewing, or modifying skills, commands, the sh
 author: alexgorbatchev
 metadata:
   created_on: 2026-04-17 21:08
-  last_modified: 2026-11-22 09:06
+  last_modified: 2026-12-01 11:01
   status: current
 ---
 
-# AI Registry Integration
+Treat this repository as the source of truth: edit reusable sources first, then rebuild `.output/` with `just build` from the `repo_root` token (never hand-edit generated files under `output_dir`). Maintain the registry interactively with agent assistance; distributed guidance may support unattended workflows elsewhere.
 
-Treat this repository as the source of truth. Add things to the reusable source directories first, then rebuild generated outputs. Do not hand-edit the generated output directory under the repo_root token.
+Before changing asset placement, generation, state synchronization/bootstrap, or harness output contracts, follow the reference routing in root `AGENTS.md` beneath `repo_root` (`docs/internal/references/`); preserve those loading routes when reorganizing guidance.
 
-Maintain the registry interactively with agent assistance. Reusable guidance may support unattended workflows in other repositories without requiring an unattended workflow for registry maintenance.
+## Source Layout
 
-## EJS Templates
-
-- Use template tokens when checked-in guidance or generated text needs canonical repository paths that would otherwise be machine-specific.
-- Keep existing filenames and use native EJS raw output tags for path variables. Available path tokens are `repo_root`, `overlay_dir`, `skills_dir`, `commands_dir`, `output_dir`, `file_path`, and `file_dir`.
-- Use native EJS include calls with a leading slash for repository-root-relative file inclusion; relative paths resolve against the source filename.
-- Use the env(name, fallback?) helper to read environment variables, with an optional fallback when the variable may be absent.
-- Use EJS literal opening delimiters when documenting EJS syntax. Foreign curly-brace syntax, including justfile and Go templates, passes through unchanged without backslash escaping. Render each file once.
-- Treat EJS templates as trusted JavaScript. Edit includes, expressions, and control flow at their source; sync-back reconstructs only canonical raw path-variable tags.
-- Prefer the most specific path token available. Use `skills_dir`, `commands_dir`, and `output_dir` for those canonical folders. Use `repo_root` for canonical folders that do not have a dedicated token.
+- `skills/agent/` (agent-invokable) and `skills/user/` (user-invokable only) under `skills_dir`
+- `commands/` under `commands_dir` (manual, user-invokable-only prompts; every harness ships every command)
+- `system/system.md` beneath `repo_root` (shared system prompt: Codex and Antigravity `AGENTS.md`, Pi `APPEND_SYSTEM.md`, Claude Code `CLAUDE.md`, OpenCode `instructions` in `harnesses/opencode/opencode.jsonc`)
+- `harnesses/<target>/` (`opencode`, `codex`, `pi`, `claude-code`, `antigravity`), shared guidance in `<%- repo_root %>/harnesses/AGENTS.md`, and unified build plugins in `packages/registry-cli/src/harnesses/<target>/build.ts`
+- `tools/<name>/` (public checked-in tool overlays)
+- `packages/<package-name>/` (publishable standalone packages) and `vendor/<name>/` (vendored third-party code packages needing Bun workspace installs)
+- `packages/registry-cli/src/bin/` (dash-based executable repo entrypoints, including `build.ts`) and `packages/registry-cli/src/lib/` (imported helpers)
+- Local storage beneath `repo_root`: `.tmp/` (disposable scratch), `.state/` (persistent logs, locks, merge bases, recovery markers — document every new `.state/` file in `AGENTS.md`), `.cache/` (rebuildable caches)
 
 ## Core Rules
 
-- Before changing asset placement, generation, state synchronization/bootstrap, or harness output contracts, follow the task-specific reference routing in root `AGENTS.md` beneath the repo_root token. Detailed contracts live under `docs/internal/references/`; preserve their loading routes when reorganizing guidance.
-
-- Automatically record explicit standing user instructions in the narrowest applicable `AGENTS.md` or existing policy file without requiring a separate request to save them. Update superseded wording in place; keep one-task directions and session history out of policy files. Ask only when the intended scope or resolution of a material conflict is unclear.
-- Do not conflict with a harness's built-in system instructions or augment its tool-calling heuristics (tool ordering, shell-command splitting or chaining, async-wait or turn-ending workarounds, or tool-specific stop rules), and do not paper over harness or host runtime bugs in shared instructions. Keep execution mechanics in owning agent skills; `commands/` and `skills/user/` are user-invokable only and must never be relied on for autonomous agent workflows.
-- Keep dependency investigation and library integration within the authorized task's required capabilities. Follow the library guidance in `skills/agent/programming/SKILL.md` beneath the repo_root token.
-- Keep instruction-maintenance tasks, including their commits and merges, within their authorized scope. Record newly specified but unimplemented enforcement as follow-up work rather than making its implementation a prerequisite. Run existing checks applicable to the actual changes, preserve existing gates and behavior-change testing requirements, and report missing enforcement without claiming compliance. A user-deferred generation or application step suspends only that step and its actual dependents; continue independent validation and authorized source integration.
-- For executable behavior changes, add or update meaningful behavioral tests and follow the root `AGENTS.md` testing and coverage policy beneath the repo_root token: at least 90% line and 90% function coverage across each affected first-party package's non-test source, including unexecuted files and excluding `scripts/` directories. Document and configure the command, source scope, metrics, and exclusions; reproduce blocking baseline failures on the untouched base and make the smallest necessary prerequisite repair. Do not weaken gates or make token test edits.
-- Preserve other actors' changes, index state, locks, and refs. Suspend only conflicting operations; continue independent authorized work in an owned, isolated worktree when safe. Staged-file age does not authorize takeover or a whole-worker halt.
-- Uncommitted edits to synced harness settings files, the paths under `syncedFilePaths` in `manifest.json` beneath the output_dir token with their source under `harnesses/` or an overlay's `harnesses/`, are the owner's harness selections, such as model or effort, written back by settings sync. When the diff changes only harness-written settings, commit it on its own with a message naming the setting before building or rebasing; never revert it or ask about it. Follow root `AGENTS.md` beneath the repo_root token for details; other uncommitted changes keep the rule above.
-- Permit routine branch and path-scoped index operations needed for authorized tasks in owned worktrees after ownership and state checks. Keep destructive Git operations subject to explicit authorization and executable guards. Command permissions do not establish ownership; do not bypass restrictions through equivalent syntax.
-- Keep new content anonymized and reusable. Do not introduce private company names, internal URLs, secrets, or personal details.
-- Use `prompt-writer` whenever generating, writing, or revising AI agent instructions in any artifact. `skill-writer` adds skill-bundle conventions and validation; `docs-writer` owns project documentation structure, maintenance, and ticket content; it does not own ticket storage or lifecycle. Keep shared execution policy in `system/system.md`, engineering delivery and cleanup in `programming`, and task lifecycle in the externally maintained `issue-tracker` skill. Active queue mandates and checkpoints belong in durable task records.
-- When checked-in guidance or generated text refers to repository paths, use template tokens instead of machine-specific absolute paths.
-- Put reusable assets under the directories referenced by the repo_root token: `skills/`, `commands/`, or `harnesses/`.
-- Write only disposable development artifacts to `.tmp/` beneath the repo_root token. Put files that must outlive a session, such as logs, locks, merge bases, and recovery markers, in the git-ignored `.state/` beneath the repo_root token, and rebuildable caches in `.cache/`. Document each new `.state/` file in `AGENTS.md` beneath the repo_root token.
-- Keep executable repo entrypoints under `packages/registry-cli/src/bin/` beneath the repo_root token and use dash-based filenames. Put imported TypeScript helper modules that are not direct entrypoints under `packages/registry-cli/src/lib/`.
-- Public CLI helpers meant to be symlinked to `~/.local/bin/` (like `air-*`, `pi-*`, or `cll` wrappers) MUST NOT be checked into `packages/registry-cli/src/bin/` beneath the repo_root token. Generate them through `packages/registry-cli/src/commands/buildCommand.ts` and its harness plugins into `.output/bin/` beneath the repo_root token so the bootstrap script can link them from there.
-- Put publishable standalone packages under `packages/<package-name>/` beneath the repo_root token.
-- Put vendored third-party code packages that need Bun workspace installs under `vendor/` beneath the repo_root token.
-- Register bundled skill packages needed by repository-wide typechecking as root Bun workspaces so normal installs include their dependencies. Exclude installed dependencies and scratch directories from generated copies through the skill's `.registry-ignore`. Ship the skill's `bun.lock` when its instructions install with `--frozen-lockfile`, and keep that lockfile installable on its own, outside the root workspace.
-- When a source tree needs repo-local files that must not ship into generated outputs, add `.registry-ignore` files with `.gitignore`-style rules inside that tree. The build honors nested `.registry-ignore` files while staging `skills/`, `commands/`, and `harnesses/<target>/` content.
-- Make intentional registry edits in source; treat subsequent harness-written changes in `.output/` beneath the repo_root token as expected. Automatically recover supported generated edits into their mapped source only when the generated baseline, source fingerprint, and exact reversal establish that source changes will not be overwritten, then regenerate all affected outputs. Preserve both versions and suspend dependent output application on source conflicts, unsupported recovery, or save failures. Reconcile existing drift without source fingerprints into source before establishing a fresh baseline. Do not request confirmation or investigate ownership merely because a harness changed a generated file; `-y` does not bypass reconciliation. Preserve all session/runtime data and unmanaged harness-owned files.
-- After modifying any file under `skills/`, `commands/`, `system/`, `harnesses/`, or `skills-lock.json` beneath the repo_root token, run `just build` from the repo_root token.
-- If a change alters repo structure, build architecture, or workflow contracts, update `AGENTS.md` and `README.md` beneath the repo_root token in the same change.
-- **USE SOURCE REFERENCE FIRST:** When diagnosing harness issues, analyzing behavioral contracts, or updating configurations, ALWAYS consult the local checked-out harness source code under the respective `harnesses/<target>/.tmp/<target>-source/` folder first. Never guess, assume, or rely on memory. If the source is not yet checked out on disk, run that harness's `./harnesses/<target>/fetch-source.sh` script first to pull it down.
+- **USE SOURCE REFERENCE FIRST:** When diagnosing harness issues, analyzing behavioral contracts, or updating configurations, consult `harnesses/<target>/.tmp/<target>-source/` first — never guess, assume, or rely on memory. If absent, run `./harnesses/<target>/fetch-source.sh`.
+- **Policy owners:** Use `prompt-writer` for any AI agent instructions, `skill-writer` for skill bundle conventions and validation, `docs-writer` for project docs and ticket content (not ticket storage or lifecycle), `system/system.md` for shared execution policy, `programming` for engineering delivery, cleanup, and library guidance (keep dependency investigation within task scope), externally maintained `issue-tracker` for task lifecycle, and durable task records for active queue mandates and checkpoints.
+- **Standing instructions & boundaries:** Automatically record explicit standing user instructions in the narrowest applicable `AGENTS.md` or policy file without asking (update superseded wording in place; omit one-task directions and session history; ask only when scope or conflict resolution is unclear). Never conflict with harness built-in instructions, augment tool-calling heuristics (tool ordering, shell splitting/chaining, async-wait/turn-ending workarounds, tool-specific stop rules), or paper over harness/host runtime bugs in shared guidance. `commands/` and `skills/user/` are user-invokable only and must never be relied on for autonomous workflows.
+- **Instruction-maintenance scope:** Keep edits, commits, and merges within authorized scope. Record newly specified but unimplemented enforcement as follow-up work rather than a prerequisite; preserve existing gates and report unverified enforcement accurately. A user-deferred generation or application step suspends only itself and actual dependents.
+- **Testing & coverage:** For executable behavior changes, add or update behavioral tests meeting root `AGENTS.md`'s policy: >=90% line and >=90% function coverage across each affected first-party package's non-test source (including unexecuted files, excluding `scripts/`). Document/configure command, source scope, metrics, and exclusions; reproduce blocking baseline failures on untouched base and make the smallest prerequisite repair; never weaken gates or add token tests.
+- **Concurrency & synced settings:** Preserve other actors' changes, index state, locks, and refs; suspend only conflicting ops and continue in an owned isolated worktree when safe (staged-file age != takeover). Routine branch and path-scoped index ops in owned worktrees are permitted after state checks; destructive Git ops require explicit authorization and executable guards (command permissions != ownership). Exception: uncommitted diffs changing **only** harness-written settings under `syncedFilePaths` in `manifest.json` beneath `output_dir` (source under `harnesses/` or an overlay's `harnesses/`) are owner selections — commit them on their own naming the setting before building or rebasing; never revert or ask (follow root `AGENTS.md`; any other uncommitted edit keeps the normal rule).
+- **Privacy & repo docs:** Keep public content anonymized and reusable (no private company names, internal URLs, secrets, or personal details). Update `AGENTS.md` and `README.md` beneath `repo_root` when repo structure, build architecture, public usage, or workflow contracts change.
+- **Ignores & public wrappers:** Use nested `.registry-ignore` files (`.gitignore` syntax) under `skills/`, `commands/`, and `harnesses/<target>/` to keep repo-local files out of generated outputs. Never check `~/.local/bin/` CLI wrappers (`air-*`, `pi-*`, `cll`, etc.) into `packages/registry-cli/src/bin/` — generate them via `packages/registry-cli/src/commands/buildCommand.ts` and harness plugins into `.output/bin/` so bootstrap symlinks them.
 
 ## Workflow
 
-1. Identify the requested behavior and its source owner using the routing below. For instruction changes, trace affected rules, callers, loading conditions, examples, and templates before editing. Inspect applicable shared and repository instructions, skills and commands, overlay replacements, harness overrides, and externally maintained skill sources. Follow dependencies relevant to the change rather than auditing unrelated guidance.
-2. Apply `prompt-writer`'s policy ownership rules across that affected set: update the owner, reconcile superseded or conflicting copies, and repair references and triggers. Preserve local exceptions and existing authorization. Edit external owners at their maintained source within task authorization; if unavailable, record the exact unresolved dependency and continue independent work without introducing a fallback copy.
-3. Create or edit source files in the matching section below and update dependent manifests or lock files. Apply the required writer skills; keep the impact inventory and task progress outside standing instructions.
-4. Apply `prompt-writer`'s acceptance checks to the instructions that load together, including applicable overrides, rather than reviewing each changed file alone. Verify relocated requirements remain reachable before the affected decision. Run the narrowest relevant artifact validation, including `skill-writer` validation for changed bundles. Apply `programming`’s input-based check selection and measured test-duration reporting; instruction-only changes require no application test run unless they change consumed artifact or test inputs.
-5. Run `just build` from the repo_root token.
-6. Inspect affected generated outputs under the output_dir token and confirm source selection and loading routes deliver the intended rules. Report changed owners, reconciled overlaps, checks run, and unresolved dependencies; distinguish textual walkthroughs from verified runtime behavior.
+1. Identify the requested behavior and source owner; trace affected rules, callers, loading conditions, examples, templates, overlays, harness overrides, and externally maintained skill sources (follow change-relevant dependencies rather than unrelated guidance).
+2. Apply `prompt-writer` policy ownership across that affected set: update the owner, reconcile superseded/conflicting copies, repair references and triggers, and preserve local exceptions and authorization. Edit external owners at their maintained source when authorized; if unavailable, record the exact unresolved dependency without introducing a fallback copy.
+3. Edit sources using the applicable writer skills and update dependent manifests/lockfiles; keep impact inventories and progress outside standing instructions.
+4. Apply `prompt-writer` acceptance checks across the instructions that load together (including overrides) and verify relocated requirements remain reachable before affected decisions. Validate changed skill bundles with `bun <%- skills_dir %>/agent/skill-writer/scripts/quick-validate.ts <skill-dir>` and fix every error before building. Apply `programming`'s input-based check selection and measured test-duration reporting (instruction-only edits need no app tests unless changing consumed inputs/fixtures).
+5. After modifying `skills/`, `commands/`, `system/`, `harnesses/`, `tools/`, or `skills-lock.json`, run `just build` from `repo_root`, inspect affected outputs under `output_dir` and `manifest.json`, and report changed owners, reconciled overlaps, checks run, and unresolved dependencies (distinguishing textual walkthroughs from runtime proof).
 
-## Private Overlay Registries
+## EJS Templates
 
-- Work-specific, proprietary skills and commands that cannot be committed to this public repository live in a separate private repository.
-- Configure `AI_REGISTRY_OVERLAY` in shell configuration or git-ignored `.env` as a PATH-style list of overlay roots (`:` on Linux/macOS, `;` on Windows). Paths support home expansion and registry-relative resolution. Empty entries are ignored; missing paths warn and are skipped. Repeated normalized paths keep their last occurrence.
-- The overlay repository should mirror standard registry folders: `skills/`, `commands/`, and `harnesses/`.
-- Put private harness settings, such as MCP servers with private URLs, in an overlay file at the same path as the public synced settings file it extends, for example `harnesses/codex/config.toml`. The build deep-merges overlay files over the public source in overlay order: objects merge per key, lists append items earlier layers do not hold, and other values replace earlier ones. Settings sync writes each harness edit back to the layer defining the longest part of its key path, with later layers winning ties, and removes a deleted key from every layer that defines it; a changed list is split so each layer keeps its remaining items and added items go to the last non-tool layer. An overlay file under `harnesses/` that matches no synced settings file fails the build.
-- Declare Claude Code MCP servers in `harnesses/claude-code/claude.json` (`mcpServers` only); keep private servers in the overlay's copy. `just build` renders them into the generated output; `just bootstrap` writes the declared entries into Claude Code's global `.claude.json` and leaves servers added in Claude Code and every other key alone.
-- Keep `just build` free of changes outside the registry checkout and its overlays. Put anything that writes machine-wide harness configuration in a bootstrap target, and never run bootstrap from a linked worktree; it refuses.
-- Build and bootstrap merge overlays left to right; the last matching skill or command wins. Replace complete bundles. Inspect skill conflict notes for the selected and replaced sources. Preserve harness-specific override precedence. The overlay_dir template variable identifies the last active overlay; use file_dir for resources relative to assets in other overlays.
-- Apply the same safe recovery checks to overlay-backed generated files. Recover supported edits to the mapped overlay source; preserve both versions and suspend application on conflicts or unsupported recovery.
+- Use native EJS raw output tags for canonical repo paths instead of machine-specific absolute paths; prefer the most specific token: `skills_dir`, `commands_dir`, `output_dir`, else `repo_root` (also `overlay_dir`, `file_path`, `file_dir`).
+- Keep existing filenames. Use native EJS `include` with a leading slash for repo-root-relative includes (relative paths resolve against the source file) and `env(name, fallback?)` for environment variables.
+- Use EJS literal opening delimiters when documenting EJS syntax; foreign `{...}` syntax (justfile, Go templates) passes through unchanged without backslash escaping. Render each file once.
+- Templates execute trusted JavaScript. Sync-back reconstructs only canonical raw path-variable tags; edit includes, expressions, and control flow at their source.
 
-## Tool Overlays
+## Skills, Variants, Commands, and Vendoring
 
-- Put configuration for a third-party tool on trial, or a self-contained harness policy such as a hook that should be removable as a unit, in `tools/<name>/` beneath the repo_root token, using the private overlay structure: `skills/`, `commands/`, `harnesses/<target>/skills/` for skills only some harnesses receive, and `harnesses/<path>` files that layer synced settings files. Deleting the directory removes everything it contributed on the next build.
-- Put only the tool's own entries in its settings layers, such as its hook entries under the hook events it uses; lists append, so they join the registry's entries for the same event.
-- Tool overlays layer after the public sources and before private overlays. They own harness edits only inside keys only they define or values carrying their `owns` markers; other added list items go to another layer.
-- List text identifying the tool's own settings values, such as its install directory, under `owns` in `tools/<name>/tool.json`. Settings sync routes added entries and changed values containing it into the tool's overlay, creating missing settings files, so the tool's installer and updates edit its overlay once for every machine. Without `owns`, installer edits go to the public source.
-- To add a tool:
-  1. Write `tools/<name>/tool.json` with `owns` and `requires` before the tool's setup runs.
+- **Skills:** Follow `skill-writer`, `prompt-writer`, and `<%- skills_dir %>/AGENTS.md`. Keep generic skills free of harness-specific instructions or conditional harness sections (place those under `harnesses/<target>/skills/{agent,user}/<name>/`). Keep base skills self-contained (except project-local `<base-skill>-addendum` deltas per `skill-writer` and Matt Pocock's interdependent user workflows). Register bundled skill packages needed by repo-wide typechecking as root Bun workspaces, exclude installed dependencies/scratch via `.registry-ignore`, and ship a standalone-installable `bun.lock` when instructions install with `--frozen-lockfile`.
+- **Hostname variants:** Keep default `SKILL.md` plus `variants/<hostname>/SKILL.md` (normal frontmatter, same `name` and `author`, exact case-sensitive hostname: leading alphanumeric, only letters/digits/dots/underscores/hyphens). Test via `AI_REGISTRY_HOSTNAME=<host> just build` (absent dir uses default; invalid matching variant fails). Keep shared resources at bundle root; `variants/` is omitted from outputs. Link by generated locations; `file_path`/`file_dir` identify the selected variant. Place private hostnames in the private overlay (replaces entire bundle; private defaults do not inherit public variants). Recover generated edits with matching hostname/overlay; edit include-based variants at source.
+- **Commands:** Place self-contained, user-invokable-only prompts under `commands_dir`. Keep PR-writing and PR-review guidance in `<%- skills_dir %>/agent/github-pr/` (one reference per mode), not a duplicate command. For Codex, include YAML frontmatter with a non-empty `description`: each command emits a native Codex skill with `policy.allow_implicit_invocation: false` in `agents/openai.yaml` (no deprecated `prompts/`), invoked via `$<skill-name>` or `/skills`; explicit `name` is honored, else `command-<filename>` (leading hyphens stripped, repeated hyphens collapsed, lowercase kebab-case, <=64 chars, no skill name collisions).
+- **Vendoring external skills:** Preserve third-party content and `author` metadata; keep local policies in registry-owned guidance and record unresolved upstream findings separately. Keep every `mattpocock`-authored skill under `skills/user/` (move after vendoring if misplaced). Add via `just skills-add 'npx skills add <source> --skill <skill-name>'` (never plain `npx skills add`), update via `just skills-update`, and commit both the bundle and `skills-lock.json`.
+
+## Harness Overrides, Packages, and Build Output
+
+- **Harness overrides:** Put shipped files under `harnesses/<target>/` (no repo-only notes unless meant to ship; filtered by `.registry-ignore`) and unified build logic in `packages/registry-cli/src/harnesses/<target>/build.ts`; prefer native harness config over wrappers. Register runtime-edited JSON/JSONC/TOML settings files with `context.buildSupport.syncSettingsFile(...)` and `liveOnlyKeyPaths` (`*` wildcard for harness-stamped keys, local-path entries, and credential fields) so edits sync bidirectionally rather than as first-install seeds; consult `<%- repo_root %>/harnesses/AGENTS.md`.
+- **Skill distribution & precedence:** Registry skills ship as resolved copies (not symlinks) to `.output/agents/skills` (linked to `~/.agents/skills` for Codex, Pi, OpenCode) and to Claude Code and Antigravity. Claude Code and Antigravity harness skills (public or overlay) override global skills of the same name (last overlay wins among harness skills); a Codex, Pi, or OpenCode harness skill colliding with a global skill fails the build.
+- **Vendored code (`vendor/<name>/`):** Copy only files the harness loads plus upstream `LICENSE`; record upstream repo, pinned commit URL (never a moving branch), and file checksum in `README.md`. Add to root Bun workspaces when runtime imports are needed and reference via `repo_root`, or symlink single files into generated roots from the harness plugin (failing build if missing).
+- **Standalone packages (`packages/<name>/`):** Add to root `package.json` workspaces; define `test` and `check` (Bun quality recipes from `programming`) in a package `justfile` linked from root `justfile` with `mod` (never `package.json` scripts; root invokes only via `just <module> <recipe>`); keep package docs in `README.md` and run narrowest + affected repo validation.
+- **Build, recovery, and runtime state:** `just build` overwrites only manifest-managed entries under `output_dir` and changes nothing outside the registry checkout and its overlays. Never create harness runtime state in `.output/`; each harness plugin returns its single home target from `getBootstrapTargets()`, and `just bootstrap` writes machine-wide config / links managed entries into real homes (and refuses linked worktrees). Treat harness-written `.output/` edits as expected: auto-recover supported edits into source or overlay only when generated baseline, source fingerprint, and exact reversal prove source changes will not be overwritten, then regenerate; preserve both versions and suspend dependent application on conflicts, unsupported recovery, or save failures; reconcile un-fingerprinted drift into source first; `-y` does not bypass reconciliation; preserve runtime data and unmanaged harness files.
+
+## Private and Tool Overlays
+
+- **Private overlays (`AI_REGISTRY_OVERLAY`):** PATH-style list (`:` Linux/macOS, `;` Windows) in shell config or git-ignored `.env` mirroring `skills/`, `commands/`, `harnesses/`. Home and registry-relative paths expand; empty entries are ignored; missing paths warn and skip; duplicates keep last occurrence. Merges left to right replacing complete skill/command bundles (inspect skill conflict notes; preserve harness override precedence). `overlay_dir` identifies the last active overlay; use `file_dir` for resources in other overlays.
+- **Settings layering & Claude Code MCP:** Overlay `harnesses/<path>` files deep-merge over matching public synced settings files (objects per key, lists append missing items, other values replace; unmatched harness files fail the build). Settings sync writes each harness edit to the layer defining the longest key path (later layers win ties), removes deleted keys from every defining layer, and splits changed lists so each layer keeps its items while added items go to the last non-tool layer. Declare Claude Code MCP servers in `harnesses/claude-code/claude.json` (`mcpServers` only; private servers in overlay copy): `just build` renders them and `just bootstrap` writes declared entries into global `.claude.json`, leaving other keys and Claude Code-added servers alone. Apply the same recovery rules to overlay-backed generated files.
+- **Tool overlays (`tools/<name>/`):** Public checked-in overlays for trial third-party tools or removable harness policies (`skills/`, `commands/`, `harnesses/<target>/skills/`, `harnesses/<path>` settings layers holding only the tool's own entries). Layer after public sources and before private overlays; deleting the directory removes everything on the next build. List identifying markers (e.g., install dir) under `owns` and tool-installed external files (e.g., hook scripts; missing paths skip the overlay) under `requires` in `tools/<name>/tool.json` so settings sync routes matching harness/installer edits into the tool overlay (creating missing files) instead of public source, reversing `$HOME` through `env` (use `file_dir`/`repo_root`/`env` for machine paths; keep private details in private overlays). To onboard a tool:
+  1. Write `tools/<name>/tool.json` with `owns` and `requires` before running setup.
   2. Run its setup, leaving shell startup files to its dotfiles recipe.
   3. Run `just build` and confirm `git status` changes only `tools/<name>/`.
-  4. Find everything the setup wrote outside harness settings by inode change time across the home directory and the output_dir token, including backups beside linked settings files. Read the scripts its hooks run before reporting the tool ready, delete redundant backups, and move skills or commands it installed into the overlay.
-  5. Commit `tools/<name>/`; settings sync does not commit files it created.
-- Leave files the tool installs itself, such as the scripts its hooks run, to the tool. List them under `requires` in `tools/<name>/tool.json` so machines without the tool skip the overlay.
-- Tool overlays are public. Settings sync writes the home directory back through the env helper; use the file_dir or repo_root token or the env helper for other machine paths, and keep private details in a private overlay.
-
-## Add A Skill
-
-- Follow `<%- skills_dir %>/AGENTS.md`: keep generic skills free of harness-specific instructions, including bundled files and conditional harness sections. Place harness-specific content under `harnesses/<target>/skills/agent/<skill-name>/` or `harnesses/<target>/skills/user/<skill-name>/` instead.
-- Create a folder under the skills_dir token for the new skill.
-- Put the main instructions in `SKILL.md` within that skill folder.
-- Start `SKILL.md` with YAML frontmatter containing `name`, `description`, `author: alexgorbatchev`, and a `metadata` block with `created_on`, `last_modified`, and `status`.
-- Write `description` using positive trigger conditions only. Keep negative triggers and exclusions in the skill body, never in the description.
-- Keep base skills self-contained. Project-local `<base-skill>-addendum` skills may depend on the matching base skill. Matt Pocock's explicitly user-invoked workflows may depend on other bundled user skills; keep those dependencies available.
-- For project-specific overrides to an existing skill, use a project-local addendum skill named `<base-skill>-addendum` instead of copying the full global skill into the project.
-- Write the addendum description so routing can discover the dependency through `name` and `description` alone: `If <base-skill> skill is used, this skill must be used as well.`
-- Put only the project-specific delta in the addendum body. When project-specific guidance conflicts with the base skill, the addendum supersedes the base skill for that project.
-- Do not make a global skill refer to project-local addenda, and do not create multiple addenda for the same base skill in one project.
-- Add bundled resources only when needed, inside the same skill folder:
-  - `scripts/` beneath the skill folder
-  - `references/` beneath the skill folder
-  - `assets/` beneath the skill folder
-- Keep the body procedural and specific for another AI agent.
-- Review agent instructions with concrete acceptance checks and at most two review-and-fix rounds, following `<%- skills_dir %>/AGENTS.md`; do not require numerical quality scores or waive unresolved blockers.
-- Validate every changed skill folder with `bun <%- skills_dir %>/agent/skill-writer/scripts/quick-validate.ts <skill-dir>` and fix every reported error before building.
-- Run `just build` from the repo_root token after the skill change.
-
-## Add Hostname Skill Variants
-
-- Keep the skill bundle's default `SKILL.md`. Add each machine-specific version at `variants/<hostname>/SKILL.md`, with normal skill frontmatter and the same `name` and `author` as the default.
-- Match the hostname exactly, including case and domain suffixes. Hostnames start with a letter or digit and contain only letters, digits, dots, underscores, or hyphens.
-- Use `AI_REGISTRY_HOSTNAME=workstation-a just build` to validate and generate a specific variant. The build otherwise detects the OS hostname once; an absent matching directory uses the default, and an invalid matching variant fails.
-- Keep shared references, scripts, and assets at the bundle root. Only the root `SKILL.md` changes by hostname; the entire root `variants/` directory stays out of generated outputs. Link bundled resources by their generated locations.
-- Use existing repository-root-relative includes for shared text. Template expansion runs once, with `file_path` and `file_dir` identifying the selected variant's original source path.
-- Place actual private hostnames and environment instructions in the private overlay. Include all required resources there: overlays replace entire bundles, and a private default does not inherit public variants.
-- Preserve existing harness boundaries and override precedence. Put harness-specific variants inside harness-specific skill bundles.
-- Recover generated edits with the original hostname and overlay selection. Sync-back targets the selected variant and rejects a source mismatch recorded in the manifest. Edit include-based variants at their source because recovery does not reconstruct include directives.
-
-## Add A Command
-
-- Keep PR-writing and PR review-feedback guidance in the `github-pr` skill under `<%- skills_dir %>/agent/github-pr/`, with one bundled reference per mode; do not recreate a duplicate PR command. PR descriptions, comments, and replies posted from the user's account use the account owner's first-person voice (`I`, `me`, `my`), with actions and approvals grounded in actual work and authorization. Do not refer to that account owner as `the user` or narrate an assistant intermediary. Separate bot reviews speak for the bot's identity.
-- Create the command under the commands_dir token.
-- Use commands for manual, user-invokable-only slash-command prompts, reusable task blueprints, and prompt templates. Commands are never invoked autonomously by agents.
-- Keep the command self-contained rather than relying on unstated repo context.
-- Every harness ships every registry command; there is no per-command selection.
-- For Codex, include YAML frontmatter with a non-empty `description`. Every command becomes a native skill bundle in the Codex `skills/` directory, with `policy.allow_implicit_invocation: false` in `agents/openai.yaml`; do not emit deprecated `prompts/` files. Invoke with `$<skill-name>` or `/skills`. An explicit `name` is honored; otherwise the build derives `command-<filename>` with leading hyphens removed and repeated hyphens collapsed. Use lowercase kebab-case names of at most 64 characters and avoid collisions with skill names.
-- Run `just build` from the repo_root token after the command change.
-
-## Change The Shared System Prompt
-
-- Edit `system/system.md` beneath the repo_root token. Every harness ships it: Codex as `AGENTS.md`, Pi as `APPEND_SYSTEM.md`, Claude Code as `CLAUDE.md`, and OpenCode through the `instructions` entry in `harnesses/opencode/opencode.jsonc`.
-- Run `just build` from the repo_root token after the change.
-
-## Add Harness Overrides
-
-- When a harness edits a JSON, JSONC, or TOML settings file at runtime, register the staged file with `context.buildSupport.syncSettingsFile(...)` in its build plugin, passing `liveOnlyKeyPaths` (`*` matches any key) for keys the tool stamps on its own, entries keyed by local paths, and fields that can hold credentials. The build syncs harness edits back into the source, commits them, and applies source edits to the live file instead of reporting drift. Do not treat source changes as first-install-only seeds. Consult `<%- repo_root %>/harnesses/AGENTS.md` for each harness's configuration contract.
-
-- Put harness-specific shipped files under `harnesses/<target>/` beneath the repo_root token.
-- Put unified harness-specific build logic in `packages/registry-cli/src/harnesses/<target>/build.ts` beneath the repo_root token for every generated harness target.
-- Put repo-local vendored code packages that a harness references by file path under `vendor/` beneath the repo_root token.
-- Put shared repo-level system guidance under `system/` beneath the repo_root token and harness-specific guidance in `harnesses/AGENTS.md` or the relevant `harnesses/<target>/` directory.
-- Only files under a harness directory are copied into generated output for that harness, subject to `.registry-ignore`.
-- Do not place repo-only notes inside a harness directory unless they are intentionally meant to ship.
-- Prefer the harness's native configuration surface over local wrappers when the harness already supports the feature directly.
-- Registry skills ship to the shared `.output/agents/skills` (`~/.agents/skills` links to that folder for Codex, Pi, and OpenCode) and to Claude Code and Antigravity. Claude Code and Antigravity harness skills, public or in an overlay, override global skills of the same name; among harness skills, the last overlay wins. A Codex, Pi, or OpenCode harness skill named like a global skill fails the build.
-- For Codex-only shipped skills, place them under `harnesses/codex/skills/`; the Codex build merges that directory into `.output/codex/skills/`, alongside command skills but not registry skills.
-- For Claude Code-only shipped skills, place them under `harnesses/claude-code/skills/`; the Claude Code build merges that directory into `.output/claude-code/skills/`. Everything else under `harnesses/claude-code/` is copied verbatim into `.output/claude-code/`.
-- If a local file-based harness dependency needs installed runtime imports, vendor it under `vendor/<name>/` beneath the repo_root token, add it to the root Bun workspaces, and reference it from the harness config using the repo_root token.
-- When vendoring third-party code under `vendor/<name>/`, copy only the files the harness loads plus the upstream `LICENSE`, and record the upstream repository, pinned commit, and file checksum in that package's `README.md`. Fetch from the pinned commit URL, never from a moving branch.
-- When a harness needs a single vendored file inside its generated root, symlink it from the harness build plugin and fail the build when the source file is missing.
-- Run `just build` from the repo_root token and verify the corresponding files under the output_dir token.
-- Existing harnesses:
-  - OpenCode under `harnesses/opencode`.
-  - Codex under `harnesses/codex`.
-  - Pi under `harnesses/pi`.
-  - Claude Code under `harnesses/claude-code`.
-  - Antigravity under `harnesses/antigravity`.
-
-## Add A Standalone Package
-
-- Create the package under `packages/<package-name>/` beneath the repo_root token.
-- Use this for publishable tools that are distributed independently from generated harness outputs.
-- Add the package folder to the root `package.json` workspaces beneath the repo_root token.
-- Give the package its own `justfile` with `test` and `check` recipes (for Bun packages, the quality recipes from the programming skill's Bun justfile) and link it from the root `justfile` with `mod`. Define development tasks there, never as `package.json` scripts, and reach the package from root recipes only through `just <module> <recipe>`.
-- Keep publishable package docs inside the package folder, such as `README.md`.
-- Run the package's narrowest validation plus any affected repo-level validation.
-
-## Vendor An External Skill
-
-- Vendored skills live under the skills_dir token.
-- Preserve third-party-authored skill content. Keep local policies in registry-owned guidance and record unresolved upstream findings instead of rewriting those bundles.
-- Place every skill authored by `mattpocock` under `skills/user/`, including newly added skills. After vendoring, move an incorrectly classified bundle there before rebuilding. Existing user bundles retain their classification during updates.
-- Track the vendored source in `skills-lock.json` beneath the repo_root token.
-- Add a third-party skill with `just skills-add 'npx skills add <source> --skill <skill-name>'` from the repo_root token.
-- Do not use plain `npx skills add ...` for vendoring into this repo; the wrapper enforces the repo's canonical destination and flags.
-- Vendored skills must have `author` set (derived from the source owner or upstream author) and kept up to date across additions and updates.
-- Update vendored skills with `just skills-update` from the repo_root token.
-- Commit both the vendored skill directory under the skills_dir token and `skills-lock.json` beneath the repo_root token when vendoring or updating an external skill.
-- Run `just build` from the repo_root token afterward.
-
-## Build And Generated Output
-
-- The local build entrypoint is `packages/registry-cli/src/bin/build.ts` beneath the repo_root token.
-- Unified harness plugins are located at `packages/registry-cli/src/harnesses/<target>/build.ts` beneath the repo_root token.
-- Generated outputs are written under the output_dir token.
-- Generated harness skills (`skills/` entries across OpenCode, Codex, Pi, and Claude Code outputs) are copies of the source files with template tags resolved, not symbolic links, so tags inside `SKILL.md` and bundled skill files reach the agent resolved.
-- The generated-output manifest tracks only registry-managed entries under the output_dir token, and `just build` overwrites only those managed paths instead of replacing the entire output tree.
-- Never create harness runtime state (session stores, logs, todo lists, databases) in generated output. Bootstrap links each harness output's managed entries into a real harness home outside the repository, and the harness writes its runtime state there. A harness plugin returns its single home target from `getBootstrapTargets()`.
-- Verify generated files that match the change, especially:
-  - `opencode/` beneath the output_dir token
-  - `codex/` beneath the output_dir token
-  - `pi/` beneath the output_dir token
-  - `claude-code/` beneath the output_dir token
-  - `manifest.json` beneath the output_dir token
-- Never move source-of-truth edits into the output_dir token; rebuild instead.
-
-## Repo Docs And Maintenance
-
-- Update `README.md` beneath the repo_root token when public usage, repository structure, build behavior, or setup flow changes.
-- Update `AGENTS.md` beneath the repo_root token when repository operating rules or architecture change.
-
-## Quick Routing
-
-- Add agent-invokable skills under `skills/agent/` and user-invokable-only skills under `skills/user/` beneath the skills_dir token.
-- Add user-invokable-only slash commands or prompts under the commands_dir token.
-- Add harness-specific shipped config under `harnesses/<target>/` beneath the repo_root token.
-- Add a publishable standalone package under `packages/<package-name>/` beneath the repo_root token.
-- Add a vendored third-party code package for a harness under `vendor/<name>/` beneath the repo_root token.
-- Add shared system guidance under `system/` beneath the repo_root token; `system/system.md` is the system prompt every harness ships.
-- Add shared harness guidance under `harnesses/AGENTS.md` beneath the repo_root token.
-- Add a third-party tool's trial configuration, or a removable harness policy, under `tools/<name>/` beneath the repo_root token.
-- Add or update a vendored third-party skill under the skills_dir token plus `skills-lock.json` beneath the repo_root token.
-- OpenCode configuration lives in `harnesses/opencode/opencode.jsonc` beneath the repo_root token.
-- Codex docs snapshots, build logic, and Codex-only shipped skills live under `harnesses/codex/` beneath the repo_root token.
-- Pi shared settings seed plus harness-local prompts, extensions, and skills live under `harnesses/pi/` beneath the repo_root token.
-- Claude Code shared `settings.json` plus harness-local config surfaces and skills live under `harnesses/claude-code/` beneath the repo_root token.
+  4. Find everything setup wrote outside harness settings by inode ctime across `$HOME` and `output_dir` (including backups beside linked settings files); inspect hook scripts before declaring ready, delete redundant backups, and move installed skills/commands into the overlay.
+  5. Commit `tools/<name>/` (settings sync never commits created files).

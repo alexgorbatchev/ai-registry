@@ -12,7 +12,19 @@
 import { mkdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
-const [dirArgument, portArgument = "47832"] = process.argv.slice(2);
+const USAGE = `Usage:
+  bun receive-exports.ts <dir> [port=47832]
+
+Receives PNG exports POSTed by Penpot plugin code to http://127.0.0.1:<port>/?name=<file>.png
+with a "b64:<base64>" body and writes decoded bytes into <dir> (basename-sanitized).
+Responds with CORS and Private Network Access headers.`;
+
+const args = process.argv.slice(2);
+if (args.includes("-h") || args.includes("--help")) {
+  console.log(USAGE);
+  process.exit(0);
+}
+const [dirArgument, portArgument = "47832"] = args;
 if (!dirArgument) {
   console.error("usage: bun receive-exports.ts <dir> [port]");
   process.exit(1);

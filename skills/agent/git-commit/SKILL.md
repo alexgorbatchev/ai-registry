@@ -4,18 +4,30 @@ description: Use when asked to commit changes or when committing task-owned chan
 author: alexgorbatchev
 metadata:
   created_on: 2026-06-10 06:25
-  last_modified: 2026-11-19 10:27
+  last_modified: 2026-12-01 10:58
   status: current
 ---
 
-When requested to commit, analyze the user's intent to select the correct strategy:
+## Scope Selection
 
-### 1. Default: Commit Changed Files Only
-If the user asks to commit, or when finalizing changes made during the session, **always default** to committing only the files that you have modified.
-- **Reference**: See [commit-changed-files.md](references/commit-changed-files.md) for detailed guidelines, message structure, and the path-limited commit commands.
-- **Goal**: Protect files modified by other agents/collaborators in the same repository by committing only your own paths, whatever else is staged.
+- **Default (changed files only):** Commit only the files you modified, leaving other agents' and collaborators' working-tree edits and staged index entries untouched.
+- **Explicit override (all files):** Only commit accumulated unrelated changes when the user explicitly asks to commit all/everything (e.g., "commit all", "commit everything").
 
-### 2. Explicit Override: Commit All Files
-Only commit all files if the user **explicitly** asks to commit all files (e.g., "commit all", "commit everything").
-- **Reference**: See [commit-all-files.md](references/commit-all-files.md) for rules on grouping and committing accumulated, unrelated changes.
-- **Goal**: Safely identify, group, and make individual commits for accumulated, uncommitted work in the repository.
+## Staging and Index Safety
+
+- Name your paths on every commit: run `git add -- <paths>` for untracked files, then `git commit -- <paths>` (listing both paths of a rename). Git records those paths from the working tree without disturbing the shared index. Never commit without paths, and never use `git commit -a`, `git add -A`, or `git add .` — other sessions' staged changes would land in your commit.
+- When one file contains hunks for separate commits, commit each hunk set through a private index so the shared index stays untouched, then refresh that file in the shared index:
+  ```sh
+  tmp=$(mktemp) && GIT_INDEX_FILE="$tmp" git read-tree HEAD
+  GIT_INDEX_FILE="$tmp" git apply --cached <patch-holding-only-this-commits-hunks>
+  GIT_INDEX_FILE="$tmp" git commit -m "<message>" && rm "$tmp"
+  git reset -q -- <file>
+  ```
+- Do not modify files merely to accommodate commits.
+
+## Commit Structure and Hygiene
+
+- Group changes by intent (feature, fix, refactor, docs, tests) into one commit per cohesive change set; never combine unrelated changes.
+- Omit local development-environment specifics such as absolute machine paths.
+- Attribute a commit to an associated ticket only when repository publication policy permits it. Keep private tracker numbers and content out of public commit messages (record the commit in the private ticket instead). Follow repository conventions, omit attribution when no ticket applies, and never fabricate one.
+- Follow repository commit conventions, defaulting to Conventional Commits (`<type>[optional scope]: <description>`, with optional body and footers).

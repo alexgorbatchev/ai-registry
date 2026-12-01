@@ -1,25 +1,18 @@
 # Importing images and Storybook screenshots
 
-Use this pipeline to place local images, such as screenshots of an implementation, into a Penpot file through the plugin.
-
-## Contents
-
-- [Transport](#transport)
-- [Plugin helpers](#plugin-helpers)
-- [Storybook screenshots](#storybook-screenshots)
-- [Building reference boards](#building-reference-boards)
+Pipeline for placing local images into Penpot through the plugin.
 
 ## Transport
 
-Image bytes cannot travel through tool calls at scale, and `penpot.uploadMediaUrl` fetches from the Penpot server, which cannot reach the local machine. Instead, plugin code fetches from a loopback server in the user's browser:
+`penpot.uploadMediaUrl` fetches from the Penpot server (which cannot reach localhost), and raw bytes do not scale through tool calls. Fetch from loopback in the user's browser instead:
 
-1. Start [the asset server](../scripts/serve-assets.ts) on the directory that holds the images, as a background process that stays up while plugin code fetches from it: `bun scripts/serve-assets.ts <dir> [port]` from this skill's directory. It serves `<path>.b64` as base64 text and JSON as-is, with CORS and Private Network Access headers.
-2. Test one fetch from plugin code with a short timeout. Recent Chrome versions hold a request from an HTTPS page to `127.0.0.1` until the user answers a "local network access" permission prompt; until then the call hangs and the gateway times out. If the server log shows no request, ask the user to allow the prompt in the Penpot tab, then retry.
-3. Plugin `fetch` responses expose only `ok`, `status`, `statusText`, `url`, `text()`, and `json()`; there is no `arrayBuffer()` or `blob()`. Fetch the `.b64` variant, decode it, and upload the bytes.
+1. Start [serve-assets.ts](../scripts/serve-assets.ts) in the background on the image directory (`bun scripts/serve-assets.ts --help` for usage and `.b64` protocol).
+2. Test one short-timeout plugin fetch first. Recent Chrome holds HTTPS → `127.0.0.1` fetches until the user approves a "local network access" prompt, causing gateway timeouts; if the server logs no request, ask the user to approve the prompt in the Penpot tab and retry.
+3. Plugin `fetch` exposes only `ok`, `status`, `statusText`, `url`, `text()`, and `json()` (no `arrayBuffer()` or `blob()`): fetch `<path>.b64`, decode, and upload via `penpot.uploadMediaData`.
 
 ## Plugin helpers
 
-Install these into `storage` once per connected session; reinstall after the plugin reconnects or the user switches files. Set `storage.base` to the server's URL.
+Install into `storage` once per session (reinstall after reconnect or file switch); set `storage.base` to the server URL:
 
 ```js
 const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -46,28 +39,19 @@ storage.loadImage = async (path, name) => {
 storage.imgs = storage.imgs || {};
 ```
 
-- Upload in parallel batches of about eight and cap each call at a few dozen images so it finishes within the gateway's call timeout. Keep the returned image data in `storage.imgs` keyed by path, so later calls skip uploaded files and the build step reuses them.
-- Apply an upload as a fill: `rect.fills = [{ fillOpacity: 1, fillImage: img }]`, with the rectangle sized to the image's logical size (pixel size divided by the capture scale).
-- Re-uploading creates a new media object; check `storage.imgs` before retrying after an interrupted call.
-- Keep per-page payloads (story names, image paths, sizes, documentation text) in JSON files under the served directory, and have plugin code fetch them with `storage.getJSON`, so tool calls stay short.
+- Upload in parallel batches of ~8, capped at a few dozen per call to stay under the ~30s gateway timeout. Cache results in `storage.imgs` keyed by path — re-uploading creates duplicate media objects, so check `storage.imgs` before retrying an interrupted call.
+- Apply uploads as fills (`rect.fills = [{ fillOpacity: 1, fillImage: img }]`) on rectangles sized to logical dimensions (`pixel / scale`).
+- Serve per-page payloads (names, paths, sizes, doc text) as JSON files under the served directory and fetch via `storage.getJSON` so tool calls stay small.
 
 ## Storybook screenshots
 
-[The capture script](../scripts/capture-storybook.ts) screenshots every story of a static Storybook build. Build Storybook first, then run it from the project directory so it resolves the project's Playwright:
+Build static Storybook first, then run [capture-storybook.ts](../scripts/capture-storybook.ts) from the **project directory** so it resolves the project's Playwright (`bun <skill-dir>/scripts/capture-storybook.ts --help` for flags, `--variant` syntax, cropping, manifest/failure files, and exit codes):
 
-```bash
-bun <skill-dir>/scripts/capture-storybook.ts --static storybook-static --out <dir> \
-  --variant dark=theme:dark --variant light=theme:light
-```
-
-- Variants take Storybook globals in URL syntax; use the project's global names from its preview configuration. Without `--variant`, the project's initial globals apply.
-- Stories render their initial state: `embed=true` disables play functions, which often close overlays or reset state at the end. Stories that force their own globals keep them in every variant.
-- Screenshots are cropped to painted content with 16px padding; stories that render nothing visible, and overlays with full-screen backdrops, keep the full page. Output is `<out>/<variant>/<story id>.png`, plus `manifest.json` (id, title, name, importPath, variant, file, logical width and height, in story order) and `failures.json`. Reruns capture only missing files.
-- Use `--filter <regex>` on story ids for a trial run before capturing the whole catalog.
+- Match `--variant` keys/values to the project's Storybook preview globals. Stories that force their own globals ignore variants; overlays with full-screen backdrops keep full-page dimensions.
+- Trial with `--filter <regex>` before capturing a large catalog.
 
 ## Building reference boards
 
-- Put reference boards in a separate unpublished file connected to the library; see [reusable library structure](reusable-library.md#file-split).
-- One page per component with a showcase board (header, then one board per story with a label and the variant images side by side) and a specification board beside it follows the [Pencil layout](pencil-library.md#showcase-and-spec-boards). Fill the specification from the project's own documentation rather than writing descriptions.
-- Style annotation text and boards with the library's tokens or assets.
-- Export a single story board and the specification board with `export_shape`, and check that image rectangles carry `fillImage`, before building the remaining pages.
+- Put reference boards in a separate unpublished file connected to the library (see [file split](reusable-library.md#file-split)).
+- Follow the [Pencil showcase/spec layout](pencil-library.md#showcase-and-spec-boards) (one page per component with showcase board + spec board filled from project documentation, not invented descriptions), styled with the library's tokens/assets.
+- Export one story board and spec board with `export_shape` and verify `fillImage` before generating the remaining pages.

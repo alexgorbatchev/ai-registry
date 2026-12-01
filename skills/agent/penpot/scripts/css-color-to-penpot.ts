@@ -107,8 +107,21 @@ export function convert(input: string): PenpotColor {
   return fn[1] === "oklch" ? parseOklch(input, fn[2]) : parseRgb(input, fn[2]);
 }
 
+const USAGE = `Usage:
+  bun css-color-to-penpot.ts '<css color>' [...more]
+
+Converts CSS colors (#rgb, #rgba, #rrggbb, #rrggbbaa, rgb()/rgba(), oklch()) to Penpot fields.
+Rejects var(), calc(), and color-mix().
+Prints one JSON line per input: {"input","color":"#RRGGBB","opacity","clamped"?}.
+clamped is true when an OKLCH color falls outside sRGB and was clipped.
+Unsupported inputs print {"input","error"} and exit 1 after processing all inputs.`;
+
 if (import.meta.main) {
   const inputs = process.argv.slice(2);
+  if (inputs.includes("-h") || inputs.includes("--help")) {
+    console.log(USAGE);
+    process.exit(0);
+  }
   if (inputs.length === 0) {
     console.error("usage: bun scripts/css-color-to-penpot.ts '<css color>' [...more]");
     process.exit(1);

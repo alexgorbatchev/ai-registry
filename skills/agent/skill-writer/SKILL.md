@@ -4,7 +4,7 @@ description: Use when creating or revising skills, including SKILL.md instructio
 author: alexgorbatchev
 metadata:
   created_on: 2026-04-14 12:00
-  last_modified: 2026-11-10 18:24
+  last_modified: 2026-12-01 10:34
   status: current
 ---
 
@@ -34,8 +34,8 @@ Keep `SKILL.md` focused on the common execution path, local constraints, and res
 
 Create only resources the workflow uses:
 
-- `scripts/`: executable operations that need deterministic behavior or would otherwise be rewritten repeatedly. Inspect them when changing behavior or adapting execution to the environment.
-- `references/`: conditional workflows, modes, schemas, configuration, or domain details. Extract by applicability, even when short. Put service installation and setup in `references/setup.md`.
+- `scripts/`: executable operations that need deterministic behavior or would otherwise be rewritten repeatedly. Put flag lists, usage examples, and exit-code contracts in each script's own `--help` output instead of repeating them in `SKILL.md` or `references/`; keep skill prose to script selection, local policies, and non-obvious quirks `--help` cannot enforce. Inspect scripts when changing behavior or adapting execution to the environment.
+- `references/`: conditional workflows, schemas, or project-specific configuration that a frontier model cannot infer on its own. Cut baseline domain knowledge and `--help` duplication before creating a reference file; extract only when substantive non-obvious content remains, and fold a few surviving sentences into `SKILL.md` instead of creating a thin reference. Put service installation and setup in `references/setup.md`.
 - `assets/`: templates, media, and other files consumed or copied into the result.
 
 For ongoing workflows, identify or route completion, cleanup ownership, and handoff requirements before the affected action; apply `prompt-writer`'s continuity checks. Keep runtime supervision and task-system mechanics with their owners.
@@ -46,7 +46,7 @@ Use bundle-relative links for bundled files and runtime parameters or environmen
 
 ## Validate and finish
 
-1. Apply `prompt-writer`'s acceptance checks to the instructions. Additionally verify that metadata selects the intended tasks, conditional resources load before affected actions, links resolve, and instructions agree with executable resources. Walk through routing for a matching request and a request outside the skill's scope.
+1. Apply `prompt-writer`'s acceptance checks across `SKILL.md` and every `references/` file. Audit line by line for baseline frontier-model knowledge, repeated script `--help` flags or examples, cross-file duplication, and thin references whose surviving lines belong in `SKILL.md`; delete or fold anything that fails the cut. Additionally verify that metadata selects the intended tasks, conditional resources load before affected actions, links resolve, and instructions agree with executable resources. Walk through routing for a matching request and a request outside the skill's scope.
 2. Execute added or behaviorally changed scripts with representative inputs and verify their results. Sampling similar scripts must still cover distinct changed behavior; do not describe unexecuted scripts as tested.
 3. Run the bundled validator against every changed skill directory, resolving the script relative to this skill's directory:
 

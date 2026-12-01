@@ -4,7 +4,7 @@ description: Use whenever asked to generate, write, rewrite, or improve instruct
 author: alexgorbatchev
 metadata:
   created_on: 2026-07-22 08:45
-  last_modified: 2026-11-10 18:24
+  last_modified: 2026-12-01 10:34
   status: current
 ---
 
@@ -18,7 +18,7 @@ metadata:
 
 ## Token economy
 
-Write for an executing agent. Every passage must change a decision, supply required context, or prevent a concrete failure. Remove lectures, general knowledge the agent already has, repeated rationale, redundant examples, and meta-commentary.
+Write for an executing agent. Every passage must change a decision, supply required context, or prevent a concrete failure. Assume a frontier model's baseline knowledge: omit textbook definitions, standard OS/CLI/compiler flags, generic tool tutorials, widely known engineering best practices, repeated rationale, redundant examples, and meta-commentary unless a rule enforces a local policy or prevents a verified failure.
 
 Preserve explicit actions, authorization boundaries, validation, recovery, and completion conditions even when they seem obvious. Do not remove a required repair step on the assumption that review implies repair. Compress wording without weakening obligations. Distinguish these policies, user preferences, and non-obvious failure handling from routine mechanics: use authoritative help for ordinary command syntax when sufficient. Inspect relevant scripts and workflow templates before describing procedures they already implement; retain the decisions needed to invoke them correctly.
 
@@ -53,7 +53,7 @@ Review the resulting instructions against these checks:
 - **Literal compliance:** Could an agent obey the text while leaving the intended outcome unfinished? Check for reporting instead of authorized repair, tickets instead of implementation, redundant approval requests, or success without validation.
 - **Recovery:** Does missing information or a failed check lead to an actionable blocker and continued independent work rather than abandonment or invented results?
 - **Continuity:** For ongoing workflows, are queue authorization, selection, completion, cleanup ownership, handoffs, and stopping conditions defined or routed to their owners? Can execution resume after integration without repeating delivery or losing pending cleanup? Does a completed task continue an authorized queue without expanding a single-task or review-only request?
-- **Value:** Does each passage affect execution? Remove explanations of familiar concepts and repeated rules without deleting requirements.
+- **Value:** Does each passage change what a frontier model would do? Cut familiar concepts, tool tutorials, `--help` repetition, and repeated rules without deleting local policies or requirements.
 
 Walk through a normal task, missing required information, and a conflicting or out-of-scope request. For ongoing workflows, also check interruption after integration but before cleanup, a blocked task with other eligible work, and a review-only request. State the expected action for each; use actual execution where available. A textual walkthrough is not proof of runtime behavior.
 

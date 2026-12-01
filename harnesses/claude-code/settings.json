@@ -13,8 +13,8 @@
   "extraKnownMarketplaces": {
     "diagram-design": {
       "source": {
-        "source": "github",
-        "repo": "cathrynlavery/diagram-design"
+        "repo": "cathrynlavery/diagram-design",
+        "source": "github"
       }
     }
   },
@@ -29,6 +29,27 @@
           }
         ],
         "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "command": "bun \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/agentPagesGuard.ts\" claude_code",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "^(.*_)?AskUserQuestion$"
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "bun \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/agentPagesGuard.ts\" claude_code",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
       }
     ],
     "Stop": [
@@ -40,6 +61,15 @@
             "type": "command"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "command": "bun \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/agentPagesGuard.ts\" claude_code",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -47,6 +77,15 @@
         "hooks": [
           {
             "command": "bun \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/recapTitle.ts\"",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "command": "bun \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/agentPagesGuard.ts\" claude_code",
             "timeout": 10,
             "type": "command"
           }

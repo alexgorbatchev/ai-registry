@@ -6,6 +6,8 @@ import {
   endsWithQuestion,
   type IGuardDependencies,
   isQuestionTool,
+  lastTranscriptMessage,
+  neutralOutput,
   parseHarness,
   resolveBaseUrl,
   resolveCookieCommand,
@@ -116,6 +118,7 @@ afterEach(async () => {
 test("accepts only the harnesses it has a session key for", () => {
   expect(parseHarness("claude_code")).toBe("claude_code");
   expect(parseHarness("codex")).toBe("codex");
+  expect(parseHarness("antigravity")).toBe("antigravity");
   expect(parseHarness("claude")).toBeUndefined();
   expect(parseHarness(undefined)).toBeUndefined();
 });
@@ -505,5 +508,219 @@ test("runs as a hook command, exiting 1 rather than 2 on bad input so it never b
 
   const usage = await runHook(["claude"], "{}", {});
   expect(usage.code).toBe(1);
-  expect(usage.stderr).toContain("Usage: agentPagesGuard.ts <claude_code|codex>");
+  expect(usage.stderr).toContain("Usage: agentPagesGuard.ts <claude_code|codex|antigravity>");
+});
+
+const CONVERSATION = "ec33ebf9-0cba-4100-8142-c61503f6c587";
+const AGY_KEY = `antigravity:${CONVERSATION}`;
+const AGY_OWED = `/api/sessions/${encodeURIComponent(AGY_KEY)}/owed`;
+
+/** One Antigravity transcript step, as CLI 1.5.21 writes them, one JSON object per line. */
+function step(type: string, source: string, content?: string): string {
+  return JSON.stringify({ step_index: 0, source, type, status: "DONE", content });
+}
+
+async function writeTranscript(lines: string[]): Promise<string> {
+  const path = join(factory_testDirectory("agent-pages-guard-transcript"), "transcript_full.jsonl");
+  await writeFile(path, `${lines.join("\n")}\n`);
+  return path;
+}
+
+function agyInput(event: string, fields: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    hookEventName: event,
+    conversationId: CONVERSATION,
+    cwd: "/work/repos/monorepo",
+    workspacePaths: ["/work/repos/monorepo"],
+    transcriptPath: "/missing/transcript_full.jsonl",
+    modelName: "model",
+    lastUserInput: "go",
+    ...fields,
+  };
+}
+
+async function runAgy(
+  event: string,
+  fields: Record<string, unknown> = {},
+  env: Record<string, string | undefined> = {},
+) {
+  return JSON.parse(await runGuard("antigravity", agyInput(event, fields), dependencies(env)));
+}
+
+test("antigravity: denies ask_question while Agent Pages answers, under the conversation's session key", async () => {
+  reply(AGY_OWED, { items: [] });
+  const output = await runAgy("PreToolUse", { toolCall: { id: "t1", name: "ask_question", args: {} }, stepIdx: 3 });
+  expect(Object.keys(output)).toEqual(["decision", "reason"]);
+  expect(output.decision).toBe("deny");
+  expect(output.reason).toContain("with the agent-pages ask tool");
+  expect(requests[0]?.headers.get("x-agent-pages-session")).toBe(AGY_KEY);
+  expect(requests[0]?.headers.get("x-agent-pages-repository")).toBe("monorepo");
+});
+
+test("antigravity: every other tool, and a question the board cannot take, are allowed explicitly", async () => {
+  // CLI 1.5.21 denies a tool on `{}`, so allowing must say so.
+  expect(await runAgy("PreToolUse", { toolCall: { name: "run_command" } })).toEqual({ decision: "allow" });
+  expect(await runAgy("PreToolUse", { toolCall: { name: "mcp_other_ask_question" } })).toEqual({ decision: "allow" });
+  expect(await runAgy("PreToolUse")).toEqual({ decision: "allow" });
+  expect(requests).toEqual([]);
+
+  route(AGY_OWED, () => new Response("down", { status: 502 }));
+  expect(await runAgy("PreToolUse", { toolCall: { name: "ask_question" } })).toEqual({
+    decision: "allow",
+    reason: `Agent Pages could not be reached (HTTP 502 from ${AGY_OWED}), so the built-in question tool is allowed this time.`,
+  });
+  const unconfigured = await runAgy(
+    "PreToolUse",
+    { toolCall: { name: "ask_question" } },
+    { AGENT_PAGES_URL: undefined },
+  );
+  expect(unconfigured).toEqual({ decision: "allow" });
+});
+
+test("antigravity: session start injects the rule and the work list as a system message", async () => {
+  reply(AGY_OWED, { items: [{ id: "c1", title: "Fix login", state: "in_progress" }] });
+  reply("/api/projects", [{ id: "p1", title: "monorepo" }]);
+  route("/api/items", (_request, url) => {
+    expect(url.searchParams.get("harness")).toBe("antigravity");
+    return json({ items: [] });
+  });
+  // An empty cwd (a conversation without a default directory) falls back to the first workspace.
+  const output = await runAgy("SessionStart", { cwd: "" });
+  const [injected] = output.injectSteps;
+  expect(Object.keys(output)).toEqual(["injectSteps"]);
+  expect(injected.systemMessage.systemMessage).toStartWith("Agent Pages is the owner's work board");
+  expect(injected.systemMessage.systemMessage).toContain('Held by this session (1):\n- "Fix login" · card c1');
+  expect(requests[0]?.headers.get("x-agent-pages-repository")).toBe("monorepo");
+
+  expect(await runAgy("SessionStart", { cwd: "", workspacePaths: [] }, { AGENT_PAGES_URL: undefined })).toEqual({});
+});
+
+test("antigravity: the first model call of a turn starts it and delivers answers; later calls stay silent", async () => {
+  reply("/api/subscriptions", [
+    subscription({ id: "sub1", pending: 1, session: { harness: "antigravity", sessionId: CONVERSATION } }),
+  ]);
+  reply("/api/subscriptions/sub1/events", { cursor: 4, events: [{ seq: 4, summary: "User answered Q1" }] });
+  reply("/api/subscriptions/sub1/ack", { ok: true });
+  const first = await runAgy("PreInvocation", { invocationNum: 0, initialNumSteps: 1 });
+  expect(first.injectSteps[0].systemMessage.systemMessage).toBe(
+    'Agent Pages: the owner answered or commented since your last turn:\n- Answers on "Rollout": User answered Q1',
+  );
+
+  const before = requests.length;
+  expect(await runAgy("PreInvocation", { invocationNum: 1, initialNumSteps: 4 })).toEqual({});
+  expect(requests).toHaveLength(before);
+
+  reply("/api/subscriptions", []);
+  expect(await runAgy("PreInvocation", { invocationNum: 0 })).toEqual({});
+});
+
+test("antigravity: stop continues once for an owed note, then lets the continued turn end", async () => {
+  reply("/api/subscriptions", []);
+  await runAgy("PreInvocation", { invocationNum: 0 });
+  route(AGY_OWED, (_request, url) => {
+    expect(url.searchParams.get("since")).toBe(TURN_START.toISOString());
+    return json({ items: [{ id: "c1", title: "Fix login", isNoteOwed: true }] });
+  });
+  const stop = { executionNum: 0, terminationReason: "NO_TOOL_CALL", fullyIdle: true, continuationActive: false };
+  const output = await runAgy("Stop", stop);
+  expect(output.decision).toBe("continue");
+  expect(output.reason).toContain('You hold "Fix login" · card c1 and posted no note on it this turn');
+
+  // CLI 1.5.21 leaves continuationActive false on a continued stop; executionNum counts the turn's stops.
+  const before = requests.length;
+  expect(await runAgy("Stop", { ...stop, executionNum: 1 })).toEqual({ decision: "" });
+  expect(await runAgy("Stop", { ...stop, continuationActive: true })).toEqual({ decision: "" });
+  expect(await runAgy("Stop", stop)).toEqual({ decision: "" });
+  expect(requests).toHaveLength(before);
+
+  // In a new turn, a continuation another stop hook asked for is left alone, as Claude Code's stop_hook_active is, and
+  // so is a turn the agent did not finish.
+  now = new Date(TURN_START.getTime() + 60_000);
+  await runAgy("PreInvocation", { invocationNum: 0 });
+  reply(AGY_OWED, { items: [{ id: "c1", title: "Fix login", isNoteOwed: true }] });
+  const started = requests.length;
+  expect(await runAgy("Stop", { ...stop, executionNum: 1 })).toEqual({ decision: "" });
+  for (const terminationReason of ["USER_CANCELED", "ERROR", "MAX_INVOCATIONS"]) {
+    expect(await runAgy("Stop", { ...stop, terminationReason })).toEqual({ decision: "" });
+  }
+  expect(requests).toHaveLength(started);
+  expect((await runAgy("Stop", stop)).decision).toBe("continue");
+});
+
+test("antigravity: stop reads the final message from the transcript to catch a closing question", async () => {
+  reply("/api/subscriptions", []);
+  reply(AGY_OWED, { items: [] });
+  await runAgy("PreInvocation", { invocationNum: 0 });
+  const transcriptPath = await writeTranscript([
+    step("USER_INPUT", "USER_EXPLICIT", "<USER_REQUEST>go</USER_REQUEST>"),
+    step("PLANNER_RESPONSE", "MODEL", "Checking."),
+    step("GENERIC", "MODEL", "ran a command"),
+    step("PLANNER_RESPONSE", "MODEL", "Tests pass. Should I deploy?"),
+  ]);
+  const output = await runAgy("Stop", { executionNum: 0, terminationReason: "NO_TOOL_CALL", transcriptPath });
+  expect(output).toEqual({
+    decision: "continue",
+    reason:
+      "Your last message asks something. If you are waiting for the owner, publish the question with the agent-pages ask tool; otherwise finish.",
+  });
+
+  const unreachable = await runGuard("antigravity", agyInput("Stop", { executionNum: 0 }), {
+    ...dependencies(),
+    env: { AGENT_PAGES_URL: "http://127.0.0.1:9", AGENT_PAGES_COOKIE: "a=b" },
+  });
+  expect(JSON.parse(unreachable)).toEqual({ decision: "" });
+});
+
+test("antigravity: the final message is the current turn's last model response", async () => {
+  const env = { HOME: home };
+  const answered = await writeTranscript([
+    step("USER_INPUT", "USER_EXPLICIT", "first"),
+    step("PLANNER_RESPONSE", "MODEL", "Earlier?"),
+    "not json",
+    step("SYSTEM_MESSAGE", "SYSTEM", "Stop hook blocked termination"),
+    step("PLANNER_RESPONSE", "MODEL", "Done."),
+  ]);
+  expect(await lastTranscriptMessage(answered, env)).toBe("Done.");
+  // A turn whose model has not answered yet must not borrow the previous turn's message.
+  const unanswered = await writeTranscript([
+    step("PLANNER_RESPONSE", "MODEL", "Earlier?"),
+    step("USER_INPUT", "USER_EXPLICIT", "next"),
+  ]);
+  expect(await lastTranscriptMessage(unanswered, env)).toBeUndefined();
+  expect(await lastTranscriptMessage(await writeTranscript([step("PLANNER_RESPONSE", "MODEL")]), env)).toBeUndefined();
+  expect(await lastTranscriptMessage(await writeTranscript(["42"]), env)).toBeUndefined();
+  expect(await lastTranscriptMessage(undefined, env)).toBeUndefined();
+  expect(await lastTranscriptMessage("/missing/transcript.jsonl", env)).toBeUndefined();
+
+  await mkdir(join(home, "brain"), { recursive: true });
+  await writeFile(join(home, "brain", "t.jsonl"), step("PLANNER_RESPONSE", "MODEL", "From home?"));
+  expect(await lastTranscriptMessage("~/brain/t.jsonl", env)).toBe("From home?");
+});
+
+test("antigravity: a guard that cannot run answers so the agent can go on", () => {
+  expect(neutralOutput("claude_code", agyInput("PreToolUse"))).toBe("");
+  expect(neutralOutput("antigravity", agyInput("PreToolUse"))).toBe('{"decision":"allow"}');
+  expect(neutralOutput("antigravity", agyInput("Stop"))).toBe('{"decision":""}');
+  expect(neutralOutput("antigravity", agyInput("PreInvocation"))).toBe("{}");
+  expect(neutralOutput("antigravity", undefined)).toBe('{"decision":"allow"}');
+});
+
+test("antigravity: runs as a hook command and never exits nonzero, which would block the tool", async () => {
+  reply(AGY_OWED, { items: [] });
+  const env = { AGENT_PAGES_URL: server.url.origin, AGENT_PAGES_COOKIE: "a=b" };
+  const denied = await runHook(
+    ["antigravity"],
+    JSON.stringify(agyInput("PreToolUse", { toolCall: { name: "ask_question" } })),
+    env,
+  );
+  expect(denied.code).toBe(0);
+  expect(JSON.parse(denied.stdout).decision).toBe("deny");
+
+  const garbled = await runHook(["antigravity"], "not json", env);
+  expect(garbled.code).toBe(0);
+  expect(JSON.parse(garbled.stdout)).toEqual({ decision: "allow" });
+  expect(garbled.stderr).toContain("agent-pages guard:");
+
+  const notObject = await runHook(["antigravity"], JSON.stringify(["PreToolUse"]), env);
+  expect(notObject).toMatchObject({ code: 0, stdout: '{"decision":"allow"}\n' });
 });

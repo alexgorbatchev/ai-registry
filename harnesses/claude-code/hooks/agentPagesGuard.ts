@@ -3,12 +3,18 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
-const HARNESSES = ["claude_code", "codex"] as const;
+const HARNESSES = ["claude_code", "codex", "antigravity"] as const;
 
 export type Harness = (typeof HARNESSES)[number];
 
 /** Built-in question tools, matched by suffix: a host such as T3 Code may expose them under a proxied name. */
 const QUESTION_TOOL = /(?:^|_)(?:AskUserQuestion|request_user_input(?:_async)?)$/;
+
+/** Antigravity's built-in question tool, which its hooks name verbatim. */
+const ANTIGRAVITY_QUESTION_TOOL = "ask_question";
+
+/** How much of the end of an Antigravity transcript the stop check reads to find the final message. */
+const TRANSCRIPT_TAIL_BYTES = 1024 * 1024;
 
 /** How long one hook run may spend on Agent Pages, sign-in included, before it fails open. */
 export const DEFAULT_TIMEOUT_MS = 2500;
@@ -82,6 +88,116 @@ export function endsWithQuestion(message: unknown): boolean {
   if (typeof message !== "string") return false;
   const lastLine = message.trimEnd().split("\n").at(-1) ?? "";
   return /[?？]$/.test(lastLine.replace(/[\s*_`'"’”)\]]+$/u, ""));
+}
+
+/** What a hook run asks of the guard, whichever harness sent it. */
+type GuardAction = "sessionStart" | "questionTool" | "turnStart" | "stop" | "ignore";
+
+/** One hook run in the guard's own terms: each harness's adapter fills it from that harness's input. */
+interface IGuardEvent {
+  /** The harness's own event name, which its output repeats. */
+  hookEventName: string;
+  action: GuardAction;
+  sessionId: string | undefined;
+  cwd: string | undefined;
+  /** The stop follows a continuation a stop hook already asked for. */
+  isContinuation: boolean;
+  /** The turn's prompt came from a parent agent. */
+  isSubagent: boolean;
+  /** The final message of the turn, read only when the stop check needs it. */
+  readLastMessage: () => Promise<string | undefined>;
+}
+
+/** What the guard decided, before it is written in the harness's output format. */
+type GuardOutcome =
+  | { kind: "none" }
+  | { kind: "context"; text: string }
+  | { kind: "deny"; reason: string }
+  | { kind: "allow"; notice: string }
+  | { kind: "block"; reason: string }
+  | { kind: "stopNotice"; text: string };
+
+const NONE: GuardOutcome = { kind: "none" };
+
+/** Claude Code and Codex share hook input: snake_case fields and the final message on the stop input. */
+function fromClaudeCode(input: Json): IGuardEvent {
+  const hookEventName = text(input, "hook_event_name") ?? "";
+  const actions: Record<string, GuardAction> = {
+    SessionStart: "sessionStart",
+    PreToolUse: isQuestionTool(input.tool_name) ? "questionTool" : "ignore",
+    UserPromptSubmit: "turnStart",
+    Stop: "stop",
+  };
+  return {
+    hookEventName,
+    action: actions[hookEventName] ?? "ignore",
+    sessionId: text(input, "session_id")?.trim(),
+    cwd: text(input, "cwd"),
+    isContinuation: input.stop_hook_active === true,
+    isSubagent: typeof input.agent_id === "string" && input.agent_id !== "",
+    readLastMessage: async () => text(input, "last_assistant_message"),
+  };
+}
+
+/**
+ * Antigravity names the session `conversationId` and the tool `toolCall.name`, and has no prompt-submit event: its first
+ * model call of a turn (`PreInvocation` with `invocationNum` 0) starts the turn. Its stop input carries no final message,
+ * which the transcript holds, and `continuationActive` stays false in CLI 1.5.21, so a continued stop is recognized by
+ * `executionNum`, which counts the turn's stops.
+ */
+function fromAntigravity(input: Json, env: Record<string, string | undefined>): IGuardEvent {
+  const hookEventName = text(input, "hookEventName") ?? "";
+  const toolCall = isRecord(input.toolCall) ? input.toolCall : {};
+  const workspace = Array.isArray(input.workspacePaths)
+    ? input.workspacePaths.find((path) => typeof path === "string")
+    : undefined;
+  const terminationReason = text(input, "terminationReason");
+  const actions: Record<string, GuardAction> = {
+    SessionStart: "sessionStart",
+    PreToolUse: text(toolCall, "name") === ANTIGRAVITY_QUESTION_TOOL ? "questionTool" : "ignore",
+    PreInvocation: input.invocationNum === 0 ? "turnStart" : "ignore",
+    // Only a turn the agent finished is checked; a cancelled, failed or exhausted one is left to end.
+    Stop: terminationReason === undefined || terminationReason === "NO_TOOL_CALL" ? "stop" : "ignore",
+  };
+  return {
+    hookEventName,
+    action: actions[hookEventName] ?? "ignore",
+    sessionId: text(input, "conversationId")?.trim(),
+    cwd: text(input, "cwd") || (typeof workspace === "string" ? workspace : undefined),
+    isContinuation:
+      input.continuationActive === true || (typeof input.executionNum === "number" && input.executionNum > 0),
+    isSubagent: false,
+    readLastMessage: () => lastTranscriptMessage(text(input, "transcriptPath"), env),
+  };
+}
+
+/**
+ * The agent's final message in an Antigravity transcript: the content of the last model response of the current turn.
+ * Undefined when the file is missing or unreadable, or the turn's last response carries no text.
+ */
+export async function lastTranscriptMessage(
+  path: string | undefined,
+  env: Record<string, string | undefined>,
+): Promise<string | undefined> {
+  if (!path) return undefined;
+  const resolved = path.startsWith("~/") ? join(env.HOME || homedir(), path.slice(2)) : path;
+  try {
+    const file = Bun.file(resolved);
+    const lines = (await file.slice(Math.max(0, file.size - TRANSCRIPT_TAIL_BYTES)).text()).split("\n");
+    for (const line of lines.reverse()) {
+      let step: unknown;
+      try {
+        step = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (!isRecord(step) || step.type === "USER_INPUT") return undefined;
+      if (step.source === "MODEL" && step.type === "PLANNER_RESPONSE") return text(step, "content");
+    }
+  } catch {
+    // An unreadable transcript only means the question check has nothing to judge.
+  }
+  return undefined;
 }
 
 /** An Agent Pages client for one hook run: one sign-in and one deadline shared by every request. */
@@ -402,27 +518,87 @@ async function publishedSince(connection: AgentPagesConnection, sessionKey: stri
   );
 }
 
-function contextOutput(hookEventName: string, additionalContext: string): string {
-  return additionalContext ? JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext } }) : "";
-}
-
 function unreachableLine(error: UnavailableError, consequence: string): string {
   return `Agent Pages could not be reached (${error.message}), so ${consequence}.`;
+}
+
+const DENY_REASON =
+  "Blocked: the owner answers on Agent Pages, not in this session. Publish this as one decision, evidence first, with the agent-pages ask tool; it subscribes this session to the answer, which wait returns.";
+
+/** Claude Code and Codex output: nothing when there is nothing to say. */
+function formatClaudeCode(hookEventName: string, outcome: GuardOutcome): string {
+  switch (outcome.kind) {
+    case "none":
+      return "";
+    case "context":
+    case "allow": {
+      const additionalContext = outcome.kind === "context" ? outcome.text : outcome.notice;
+      return additionalContext ? JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext } }) : "";
+    }
+    case "deny":
+      return JSON.stringify({
+        hookSpecificOutput: { hookEventName, permissionDecision: "deny", permissionDecisionReason: outcome.reason },
+      });
+    case "block":
+      return JSON.stringify({ decision: "block", reason: outcome.reason });
+    case "stopNotice":
+      return JSON.stringify({ systemMessage: outcome.text });
+  }
+}
+
+/**
+ * Antigravity output, always a JSON object. Its `PreToolUse` must name a decision: CLI 1.5.21 denies the tool on `{}` and
+ * on a hook that exits nonzero. Its stop continues only on `decision: "continue"` and has no field for a notice, and its
+ * context goes in as an injected system message.
+ */
+function formatAntigravity(hookEventName: string, outcome: GuardOutcome): string {
+  if (hookEventName === "PreToolUse") {
+    if (outcome.kind === "deny") return JSON.stringify({ decision: "deny", reason: outcome.reason });
+    if (outcome.kind === "allow") return JSON.stringify({ decision: "allow", reason: outcome.notice });
+    return JSON.stringify({ decision: "allow" });
+  }
+  if (hookEventName === "Stop") {
+    if (outcome.kind === "block") return JSON.stringify({ decision: "continue", reason: outcome.reason });
+    return JSON.stringify({ decision: "" });
+  }
+  if (outcome.kind === "context" && outcome.text)
+    return JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: outcome.text } }] });
+  return "{}";
+}
+
+function toEvent(harness: Harness, input: Json, env: Record<string, string | undefined>): IGuardEvent {
+  return harness === "antigravity" ? fromAntigravity(input, env) : fromClaudeCode(input);
+}
+
+/**
+ * What the hook prints when the guard has nothing to add, for a harness that needs an answer to let the agent go on. An
+ * Antigravity event the guard cannot name gets `decision: "allow"`, which lets a tool run and a turn stop and which the
+ * other events ignore.
+ */
+export function neutralOutput(harness: Harness, input: unknown): string {
+  if (harness !== "antigravity") return "";
+  const hookEventName = isRecord(input) ? text(input, "hookEventName") : undefined;
+  return hookEventName ? formatAntigravity(hookEventName, NONE) : JSON.stringify({ decision: "allow" });
 }
 
 /** Run one hook event and return what the hook prints: the harness's JSON output, or nothing. */
 export async function runGuard(harness: Harness, input: unknown, dependencies: IGuardDependencies): Promise<string> {
   if (!isRecord(input)) throw new Error("Hook input must be a JSON object");
-  const sessionId = text(input, "session_id")?.trim();
-  const event = text(input, "hook_event_name");
-  if (!sessionId || sessionId.length > HEADER_LIMIT) return "";
-  if (event === "PreToolUse" && !isQuestionTool(input.tool_name)) return "";
+  const event = toEvent(harness, input, dependencies.env);
+  const outcome = await decide(harness, event, dependencies);
+  return harness === "antigravity"
+    ? formatAntigravity(event.hookEventName, outcome)
+    : formatClaudeCode(event.hookEventName, outcome);
+}
+
+async function decide(harness: Harness, event: IGuardEvent, dependencies: IGuardDependencies): Promise<GuardOutcome> {
+  const { sessionId, action } = event;
+  if (!sessionId || sessionId.length > HEADER_LIMIT || action === "ignore") return NONE;
   // Without an instance there is no board to point at, so the guard stays out of the way.
   const baseUrl = await resolveBaseUrl(dependencies.env);
-  if (!baseUrl) return "";
+  if (!baseUrl) return NONE;
   const sessionKey = `${harness}:${sessionId}`;
-  const cwd = text(input, "cwd");
-  const repository = cwd ? await dependencies.resolveRepository(cwd) : null;
+  const repository = event.cwd ? await dependencies.resolveRepository(event.cwd) : null;
   const headers: Record<string, string> = { "x-agent-pages-actor": "agent", "x-agent-pages-session": sessionKey };
   if (repository && repository.length <= HEADER_LIMIT) headers["x-agent-pages-repository"] = repository;
   const thread = dependencies.env.T3CODE_THREAD_ID?.trim();
@@ -436,61 +612,55 @@ export async function runGuard(harness: Harness, input: unknown, dependencies: I
   const owedPath = `/api/sessions/${encodeURIComponent(sessionKey)}/owed`;
 
   try {
-    switch (event) {
-      case "SessionStart":
-        return contextOutput(event, await sessionStartContext(connection, sessionKey, harness, repository));
-      case "PreToolUse":
+    switch (action) {
+      case "sessionStart":
+        return { kind: "context", text: await sessionStartContext(connection, sessionKey, harness, repository) };
+      case "questionTool":
         // A question the owner cannot receive must not be blocked, so the tool is denied only while the board answers.
         await connection.json(owedPath);
-        return JSON.stringify({
-          hookSpecificOutput: {
-            hookEventName: event,
-            permissionDecision: "deny",
-            permissionDecisionReason:
-              "Blocked: the owner answers on Agent Pages, not in this session. Publish this as one decision, evidence first, with the agent-pages ask tool; it subscribes this session to the answer, which wait returns.",
-          },
-        });
-      case "UserPromptSubmit": {
+        return { kind: "deny", reason: DENY_REASON };
+      case "turnStart": {
         const now = dependencies.now();
         const previous = await readState(dependencies.stateDir, sessionKey);
         await writeState(dependencies.stateDir, sessionKey, {
           ...previous,
           turnStartedAt: now.toISOString(),
-          isSubagent: typeof input.agent_id === "string" && input.agent_id !== "",
+          isSubagent: event.isSubagent,
         });
         await pruneState(dependencies.stateDir, now);
-        return contextOutput(event, await unreadUpdates(connection, sessionKey));
+        return { kind: "context", text: await unreadUpdates(connection, sessionKey) };
       }
-      case "Stop":
-        return await checkStop(input, connection, dependencies, sessionKey, owedPath);
-      default:
-        return "";
+      case "stop":
+        return await checkStop(event, connection, dependencies, sessionKey, owedPath);
     }
   } catch (error) {
     if (!(error instanceof UnavailableError)) throw error;
-    if (event === "SessionStart")
-      return contextOutput(event, `${RULE}\n${unreachableLine(error, "its work list was not loaded")}`);
-    if (event === "PreToolUse")
-      return contextOutput(event, unreachableLine(error, "the built-in question tool is allowed this time"));
-    if (event === "UserPromptSubmit")
-      return contextOutput(event, unreachableLine(error, "answers from the owner were not checked"));
-    return JSON.stringify({ systemMessage: unreachableLine(error, "the end-of-turn check was skipped") });
+    switch (action) {
+      case "sessionStart":
+        return { kind: "context", text: `${RULE}\n${unreachableLine(error, "its work list was not loaded")}` };
+      case "questionTool":
+        return { kind: "allow", notice: unreachableLine(error, "the built-in question tool is allowed this time") };
+      case "turnStart":
+        return { kind: "context", text: unreachableLine(error, "answers from the owner were not checked") };
+      case "stop":
+        return { kind: "stopNotice", text: unreachableLine(error, "the end-of-turn check was skipped") };
+    }
   }
 }
 
 /** Keep the turn going once when the session owes a note on a card it holds, or ends on an unpublished question. */
 async function checkStop(
-  input: Json,
+  event: IGuardEvent,
   connection: AgentPagesConnection,
   dependencies: IGuardDependencies,
   sessionKey: string,
   owedPath: string,
-): Promise<string> {
-  if (input.stop_hook_active === true) return "";
+): Promise<GuardOutcome> {
+  if (event.isContinuation) return NONE;
   const state = await readState(dependencies.stateDir, sessionKey);
-  if (state.isSubagent) return "";
+  if (state.isSubagent) return NONE;
   const turnStartedAt = state.turnStartedAt;
-  if (turnStartedAt !== undefined && state.blockedTurnStartedAt === turnStartedAt) return "";
+  if (turnStartedAt !== undefined && state.blockedTurnStartedAt === turnStartedAt) return NONE;
   const owed = await connection.json(
     turnStartedAt ? `${owedPath}?since=${encodeURIComponent(turnStartedAt)}` : owedPath,
   );
@@ -502,7 +672,7 @@ async function checkStop(
     );
   if (
     turnStartedAt !== undefined &&
-    endsWithQuestion(input.last_assistant_message) &&
+    endsWithQuestion(await event.readLastMessage()) &&
     // When the check cannot finish, the question gets the benefit of the doubt and a note still owed keeps its block.
     (await publishedSince(connection, sessionKey, new Date(turnStartedAt)).catch((error: unknown) => {
       if (error instanceof UnavailableError) return true;
@@ -513,9 +683,9 @@ async function checkStop(
       "Your last message asks something. If you are waiting for the owner, publish the question with the agent-pages ask tool; otherwise finish.",
     );
   }
-  if (!reasons.length) return "";
+  if (!reasons.length) return NONE;
   await writeState(dependencies.stateDir, sessionKey, { ...state, blockedTurnStartedAt: turnStartedAt });
-  return JSON.stringify({ decision: "block", reason: reasons.join("\n") });
+  return { kind: "block", reason: reasons.join("\n") };
 }
 
 export function defaultStateDir(env: Record<string, string | undefined>): string {
@@ -523,10 +693,12 @@ export function defaultStateDir(env: Record<string, string | undefined>): string
 }
 
 if (import.meta.main) {
+  const harness = parseHarness(process.argv[2]);
+  let input: unknown;
   try {
-    const harness = parseHarness(process.argv[2]);
     if (!harness) throw new Error(`Usage: agentPagesGuard.ts <${HARNESSES.join("|")}>`);
-    const output = await runGuard(harness, await Bun.stdin.json(), {
+    input = await Bun.stdin.json();
+    const output = await runGuard(harness, input, {
       env: process.env,
       fetch,
       now: () => new Date(),
@@ -536,8 +708,11 @@ if (import.meta.main) {
     });
     if (output) console.log(output);
   } catch (error) {
-    // Exit 1 is a non-blocking error in both harnesses: a broken guard must never stop the session.
     console.error(`agent-pages guard: ${error instanceof Error ? error.message : String(error)}`);
-    process.exitCode = 1;
+    // A broken guard must never stop the session. Exit 1 is a non-blocking error in Claude Code and Codex; Antigravity
+    // blocks a tool on any nonzero exit, so there the guard answers with its neutral output and exits 0.
+    const neutral = harness ? neutralOutput(harness, input) : "";
+    if (neutral) console.log(neutral);
+    else process.exitCode = 1;
   }
 }

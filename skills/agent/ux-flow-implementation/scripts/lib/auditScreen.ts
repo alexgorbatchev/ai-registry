@@ -264,6 +264,11 @@ function touchTargetIssues(snapshot: ScreenSnapshot): AuditReport["touchTargets"
 const overlaps = (a0: number, a1: number, b0: number, b1: number): boolean => Math.min(a1, b1) - Math.max(a0, b0) > 0;
 
 /** Splits items into connected clusters under `linked`. */
+/** The empty height between two boxes that do not overlap vertically. */
+function verticalGap(a: Box, b: Box): number {
+  return a.y < b.y ? b.y - (a.y + a.height) : a.y - (b.y + b.height);
+}
+
 function clusters<T>(items: T[], linked: (a: T, b: T) => boolean): T[][] {
   const seen = new Set<T>();
   const result: T[][] = [];
@@ -286,7 +291,9 @@ function clusters<T>(items: T[], linked: (a: T, b: T) => boolean): T[][] {
 
 /**
  * Compares sibling controls in one container: controls on one row should share height and vertical centre;
- * controls of one kind stacked in a column should share left edge and width.
+ * controls of one kind stacked in a column should share left edge and width. Controls count as one stack only when the
+ * vertical gap between them is at most twice the taller one's height, so controls of different sections that merely
+ * share a container and a column are not compared.
  */
 function alignmentIssues(snapshot: ScreenSnapshot, tolerance: number): AlignmentIssue[] {
   type Control = ScreenSnapshot["controls"][number];
@@ -327,7 +334,8 @@ function alignmentIssues(snapshot: ScreenSnapshot, tolerance: number): Alignment
         ofKind,
         (a, b) =>
           overlaps(a.rect.x, a.rect.x + a.rect.width, b.rect.x, b.rect.x + b.rect.width) &&
-          !overlaps(a.rect.y, a.rect.y + a.rect.height, b.rect.y, b.rect.y + b.rect.height),
+          !overlaps(a.rect.y, a.rect.y + a.rect.height, b.rect.y, b.rect.y + b.rect.height) &&
+          verticalGap(a.rect, b.rect) <= 2 * Math.max(a.rect.height, b.rect.height),
       );
       for (const stack of stacks.filter((cluster) => cluster.length > 1)) {
         check(group, stack, "stack-left", (rect) => rect.x);

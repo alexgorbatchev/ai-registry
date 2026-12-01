@@ -186,6 +186,9 @@ describe("analyzeScreen", () => {
           control("#aligned-a", { group: 3, rect: { x: 0, y: 300, width: 60, height: 32 } }),
           control("#aligned-b", { group: 3, rect: { x: 70, y: 300.5, width: 60, height: 32 } }),
           control("#elsewhere", { group: 4, rect: { x: 0, y: 400, width: 60, height: 20 } }),
+          // Same container and column, but a whole section apart: not a stack, so its width is not compared.
+          control("#header-action", { group: 5, rect: { x: 0, y: 500, width: 120, height: 28 } }),
+          control("#footer-toggle", { group: 5, rect: { x: 0, y: 1200, width: 260, height: 28 } }),
         ],
       }),
     );

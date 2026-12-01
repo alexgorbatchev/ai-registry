@@ -646,9 +646,23 @@ export function collectorScript(ignore: string[], collector = COLLECTOR, content
   return `${collector.slice(0, at)}})(${JSON.stringify({ ignore, content })});\n`;
 }
 
-/** Hides development overlays so screenshots show only product UI. */
+/**
+ * Hides development overlays so screenshots show only product UI. An overlay whose shadow styles force its host visible
+ * (`:host { display: contents !important }` outranks the host's inline style) also gets a rule inside its shadow root
+ * that hides everything it renders.
+ */
 export function hideScript(selectors: string[]): string {
-  return `for (const element of document.querySelectorAll(${JSON.stringify(selectors.join(", "))})) element.style.setProperty("visibility", "hidden", "important");\n`;
+  return `for (const element of document.querySelectorAll(${JSON.stringify(selectors.join(", "))})) {
+  element.style.setProperty("visibility", "hidden", "important");
+  const root = element.shadowRoot;
+  if (root && !root.querySelector("style[data-audit-hide]")) {
+    const style = document.createElement("style");
+    style.setAttribute("data-audit-hide", "");
+    style.textContent = "* { display: none !important; }";
+    root.append(style);
+  }
+}
+`;
 }
 
 /**

@@ -469,6 +469,31 @@ describe("auditScreen browser steps", () => {
       `${scrollToScript(120)}${UNMARK_SCROLLER_SCRIPT}`,
     ]);
     expect(hideScript(["#a"])).toContain('document.querySelectorAll("#a")');
+    // An overlay that forces its host visible from its shadow root gets one hiding rule there, never a second.
+    const appended: { attributes: Record<string, string>; textContent: string }[] = [];
+    const hidden: string[] = [];
+    const style = () => {
+      const node = { attributes: {} as Record<string, string>, textContent: "" };
+      return Object.assign(node, { setAttribute: (name: string, value: string) => (node.attributes[name] = value) });
+    };
+    const shadowRoot = {
+      append: (node: { attributes: Record<string, string>; textContent: string }) => appended.push(node),
+      querySelector: () => (appended.length > 0 ? appended[0] : null),
+    };
+    const fakeDocument = {
+      createElement: style,
+      querySelectorAll: () => [
+        { shadowRoot, style: { setProperty: (name: string, value: string) => hidden.push(`${name}:${value}`) } },
+        { shadowRoot: null, style: { setProperty: (name: string, value: string) => hidden.push(`${name}:${value}`) } },
+      ],
+    };
+    const runHide = new Function("document", hideScript(["#overlay"]));
+    runHide(fakeDocument);
+    runHide(fakeDocument);
+    expect(hidden).toEqual(["visibility:hidden", "visibility:hidden", "visibility:hidden", "visibility:hidden"]);
+    expect(appended).toHaveLength(1);
+    expect(appended[0].textContent).toBe("* { display: none !important; }");
+    expect(appended[0].attributes).toEqual({ "data-audit-hide": "" });
     expect(scrollMetricsScript([], "#doc")).toContain('document.querySelector("#doc")');
     expect(scrollMetricsScript(ignore)).toContain('element.closest("#dev-toolbar, .badge")');
 

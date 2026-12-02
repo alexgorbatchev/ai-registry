@@ -1,11 +1,11 @@
 import { factory_testRoot } from "./fixtures";
 import { afterAll, afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { existsSync } from "fs";
-import { cp, mkdir, mkdtemp, rm, writeFile } from "fs/promises";
+import { cp, mkdir, mkdtemp, rename, rm, writeFile } from "fs/promises";
 import { join } from "path";
 
 import { buildCommand } from "../buildCommand";
-import { type IRegistryPaths } from "../../lib/getRegistryPaths";
+import { listToolOverlays, type IRegistryPaths } from "../../lib/getRegistryPaths";
 import { readGeneratedOutputManifest } from "../../lib/readGeneratedOutputManifest";
 import { copyRepositoryHarnesses, loadTestShellEnvironment, REPOSITORY_ROOT } from "./helpers";
 
@@ -223,15 +223,18 @@ describe("buildCommand with overlay", () => {
     expect(await Bun.file(join(repoRoot, "harnesses", "claude-code", "settings.json")).json()).toEqual(publicSettings);
   });
 
-  it("removes the Aerospace notification hooks and script when its tool overlay is removed", async () => {
-    const toolDir = join(repoRoot, "tools", "aerospace-sidebar");
-    await cp(join(REPOSITORY_ROOT, "tools", "aerospace-sidebar"), toolDir, { recursive: true });
-    registryPaths.tools = [toolDir];
+  it("removes the Aerospace notification hooks and scripts when its tool overlay is disabled", async () => {
+    const toolsDir = join(repoRoot, "tools");
+    const toolDir = join(toolsDir, "aerospace-sidebar");
+    await cp(join(REPOSITORY_ROOT, "tools", ".aerospace-sidebar"), toolDir, { recursive: true });
+    registryPaths.tools = listToolOverlays(toolsDir);
 
     const options = { hasAutoConfirm: true, registryPaths, loadShellEnvironment: loadTestShellEnvironment };
     const claudeSettings = Bun.file(join(registryPaths.output, "claude-code", "settings.json"));
     const codexSettings = Bun.file(join(registryPaths.output, "codex", "config.toml"));
-    const hookPath = join(registryPaths.output, "claude-code", "hooks", "turnNotification.ts");
+    const hooksDir = join(registryPaths.output, "claude-code", "hooks");
+    const hookPath = join(hooksDir, "turnNotification.ts");
+    const helperPath = join(hooksDir, "readT3Thread.ts");
 
     await buildCommand(options);
     expect((await claudeSettings.json()).hooks.Stop[0].hooks[0].command).toEndWith('turnNotification.ts" claude');
@@ -239,13 +242,15 @@ describe("buildCommand with overlay", () => {
       Bun.TOML.parse(await Bun.file(join(toolDir, "harnesses", "codex", "config.toml")).text()),
     );
     expect(existsSync(hookPath)).toBe(true);
+    expect(existsSync(helperPath)).toBe(true);
 
-    await rm(toolDir, { recursive: true });
-    registryPaths.tools = [];
+    await rename(toolDir, join(toolsDir, ".aerospace-sidebar"));
+    registryPaths.tools = listToolOverlays(toolsDir);
     await buildCommand(options);
     expect((await claudeSettings.json()).hooks.Stop).toBeUndefined();
     expect(Bun.TOML.parse(await codexSettings.text())).not.toHaveProperty("hooks.Stop");
     expect(existsSync(hookPath)).toBe(false);
+    expect(existsSync(helperPath)).toBe(false);
   });
 
   it("fails before changing outputs when an overlay harness file layers no synced settings file", async () => {

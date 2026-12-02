@@ -289,6 +289,41 @@ Override the targets with OPENCODE_CONFIG_DIR, CODEX_HOME, PI_CODING_AGENT_DIR, 
     expect(logLines).toContain("Fake servers are written to: " + join(homeDir, ".fake.json"));
   });
 
+  it("links over an empty file and keeps one with content when a target keeps existing content", async () => {
+    const sharedPlugin: IUnifiedHarnessPlugin = {
+      target: "shared",
+      async buildOutput(): Promise<void> {},
+      async getBootstrapTargets(outputDir: string): Promise<IBootstrapTarget[]> {
+        return ["empty.json", "owned.json"].map((name) => ({
+          kind: "link",
+          sourcePath: join(outputDir, "fake", "settings.json"),
+          targetPath: join(homeDir, "host", name),
+          description: `Shared ${name}`,
+          keepExistingContent: true,
+        }));
+      },
+    };
+    const warnings: string[] = [];
+    spyOn(console, "warn").mockImplementation((...values: unknown[]) => {
+      warnings.push(values.join(" "));
+    });
+    await writeTestFile(join(homeDir, "host", "empty.json"), "");
+    await writeTestFile(join(homeDir, "host", "owned.json"), '{"host":true}\n');
+
+    await bootstrapCommand({ hasAutoConfirm: true }, createDependencies({ plugins: [sharedPlugin] }));
+
+    expect(await readlink(join(homeDir, "host", "empty.json"))).toBe(
+      join(registryPaths.output, "fake", "settings.json"),
+    );
+    expect(await readFile(join(homeDir, "host", "owned.json"), "utf-8")).toBe('{"host":true}\n');
+    expect(logLines).toContain(
+      "  linked Shared empty.json in place of an empty file: " + join(homeDir, "host", "empty.json"),
+    );
+    expect(warnings).toEqual([
+      `  ⚠️ kept Shared owned.json: ${join(homeDir, "host", "owned.json")} holds its own content, so it is not linked`,
+    ]);
+  });
+
   it("prints what each harness reports once outputs are applied", async () => {
     const reportingPlugin: IUnifiedHarnessPlugin = {
       ...fakePlugin,

@@ -116,6 +116,7 @@ Harnesses are only built into `.output/` when they provide `packages/registry-cl
   - `SessionStart` fires only for a new conversation, not when `--conversation` resumes one.
 - The binary contains an `ANTIGRAVITY_GEMINI_DIR` string, but `agy mcp add` ignores it and still writes `~/.gemini/config` (CLI 1.5.12). Do not treat it as a home override until that changes.
 - `just bootstrap` applies `.output/antigravity/` to `~/.gemini/config`. Do not generate an `agy` wrapper.
+- T3 Code runs Antigravity as `agy acp --gemini-dir <provider folder>` with a private folder per provider instance under `${T3CODE_HOME:-~/.t3}/<userdata|dev>/providers/antigravity/`, and links only `config/skills` from `~/.gemini/config`. `agy acp` reads the rule, MCP servers and hooks from `<gemini-dir>/config/` (verified against CLI 1.5.21), so bootstrap links `AGENTS.md`, `mcp_config.json` and `hooks.json` in each existing provider folder's `config/` to the live `~/.gemini/config` files. It replaces an empty file, which T3 creates for `mcp_config.json`, and keeps a file with content or a directory with a warning. A provider folder T3 creates after a bootstrap gets the links on the next one.
 
 ## Local Source Code References
 

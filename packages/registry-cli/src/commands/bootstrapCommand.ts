@@ -66,6 +66,14 @@ function printLinkTargetResult(target: ILinkTarget, result: ILinkApplyResult): v
     console.log(`  relinked ${target.description}: ${target.targetPath}`);
     return;
   }
+  if (result.action === "kept_existing") {
+    console.warn(`  ⚠️ kept ${target.description}: ${target.targetPath} holds its own content, so it is not linked`);
+    return;
+  }
+  if (result.action === "replaced_empty_file") {
+    console.log(`  linked ${target.description} in place of an empty file: ${target.targetPath}`);
+    return;
+  }
   console.log(`  linked ${target.description}: ${target.targetPath}`);
   if (result.action === "backed_up") {
     console.log(`    backed up previous contents to: ${result.backupPath}`);

@@ -10,7 +10,9 @@ export type ILinkApplyResult =
   | { action: "linked" }
   | { action: "relinked" }
   | { action: "unchanged" }
-  | { action: "backed_up"; backupPath: string };
+  | { action: "backed_up"; backupPath: string }
+  | { action: "replaced_empty_file" }
+  | { action: "kept_existing" };
 
 async function resolveSymlinkTarget(targetPath: string): Promise<string> {
   const absoluteLinkPath = resolve(dirname(targetPath), await readlink(targetPath));
@@ -60,6 +62,15 @@ export async function applyLinkTarget(target: ILinkBootstrapTarget, backupSuffix
       await rm(target.targetPath, { force: true });
       await symlink(target.sourcePath, target.targetPath, symlinkType);
       return { action: "relinked" };
+    }
+
+    if (target.keepExistingContent) {
+      if (!targetStats.isFile() || targetStats.size > 0) {
+        return { action: "kept_existing" };
+      }
+      await rm(target.targetPath);
+      await symlink(target.sourcePath, target.targetPath, symlinkType);
+      return { action: "replaced_empty_file" };
     }
 
     const backupPath = `${target.targetPath}.backup-${backupSuffix}`;

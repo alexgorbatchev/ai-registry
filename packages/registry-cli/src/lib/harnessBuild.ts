@@ -76,7 +76,15 @@ export type IHarnessBuildContext = {
 // a settings file the harness owns, such as Claude Code's `.claude.json`.
 export type IBootstrapTarget =
   | { kind: "home"; sourcePath: string; targetPath: string; description: string }
-  | { kind: "link"; sourcePath: string; targetPath: string; description: string }
+  | {
+      kind: "link";
+      sourcePath: string;
+      targetPath: string;
+      description: string;
+      // Leaves a non-empty file or a directory at the target in place instead of backing
+      // it up and linking over it, for paths another program owns; an empty file is replaced.
+      keepExistingContent?: boolean;
+    }
   | {
       kind: "entries";
       sourcePath: string;

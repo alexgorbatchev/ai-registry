@@ -1,6 +1,7 @@
 import { factory_testRoot } from "./fixtures";
 import { afterAll, describe, expect, it } from "bun:test";
-import { mkdir, mkdtemp, readFile, readlink, rm, symlink, writeFile } from "fs/promises";
+import { existsSync } from "fs";
+import { lstat, mkdir, mkdtemp, readFile, readlink, rm, symlink, writeFile } from "fs/promises";
 import { dirname, join } from "path";
 
 import { applyLinkTarget } from "../applyLinkTarget";
@@ -121,5 +122,40 @@ describe("applyLinkTarget", () => {
     ).toEqual({ action: "backed_up", backupPath });
     expect(await readFile(backupPath, "utf-8")).toBe("local\n");
     expect(await readlink(targetPath)).toBe(sourcePath);
+  });
+
+  it("links over an empty file when the target keeps existing content", async () => {
+    const root = await createTestDirectory();
+    const sourcePath = await writeTestFile(root, "config/hooks.json", "{}\n");
+    const targetPath = await writeTestFile(root, "provider/config/hooks.json", "");
+
+    expect(
+      await applyLinkTarget(
+        { kind: "link", sourcePath, targetPath, description: "Hooks", keepExistingContent: true },
+        BACKUP_SUFFIX,
+      ),
+    ).toEqual({ action: "replaced_empty_file" });
+    expect(await readlink(targetPath)).toBe(sourcePath);
+    expect(existsSync(`${targetPath}.backup-${BACKUP_SUFFIX}`)).toBe(false);
+  });
+
+  it("keeps a file with content or a directory when the target keeps existing content", async () => {
+    const root = await createTestDirectory();
+    const sourcePath = await writeTestFile(root, "config/hooks.json", "{}\n");
+    const filePath = await writeTestFile(root, "provider/config/hooks.json", '{"host":true}\n');
+    const directoryPath = join(root, "provider", "config", "AGENTS.md");
+    await mkdir(directoryPath);
+
+    for (const targetPath of [filePath, directoryPath]) {
+      expect(
+        await applyLinkTarget(
+          { kind: "link", sourcePath, targetPath, description: "Hooks", keepExistingContent: true },
+          BACKUP_SUFFIX,
+        ),
+      ).toEqual({ action: "kept_existing" });
+    }
+    expect(await readFile(filePath, "utf-8")).toBe('{"host":true}\n');
+    expect((await lstat(directoryPath)).isDirectory()).toBe(true);
+    expect(existsSync(`${filePath}.backup-${BACKUP_SUFFIX}`)).toBe(false);
   });
 });

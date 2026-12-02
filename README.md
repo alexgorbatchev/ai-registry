@@ -99,25 +99,30 @@ Claude Code reads user-scope MCP servers only from its global `.claude.json`. De
 
 ### Tool Overlays
 
-Try a third-party tool's configuration, or a self-contained harness policy such as a hook, without mixing it into the shared sources: put it in `tools/<name>/` and delete that directory to remove it.
+Try a third-party tool's configuration, or add an integration for one tool or service, without mixing it into the shared sources: put it in `tools/<name>/` and delete that directory to remove it. Guards and other hook scripts with their hook declarations, MCP servers, and links into a host application's folders all belong in a tool overlay, never in `harnesses/<target>/` or the harness build code; the shared harness layer holds only what every installation of that harness needs.
 
 ```text
 tools/example-tool/
 ├── skills/agent/example-tool/SKILL.md
 ├── commands/example.md
-├── tool.json                       # optional: {"requires": ["~/.example-tool/hook.sh"], "owns": [".example-tool/"]}
+├── tool.json                       # optional: {"requires": ["~/.example-tool/bin/tool"], "owns": [".example-tool/"]}
+├── hooks/example-guard.ts          # hook scripts the registry ships, installed in ~/.claude/hooks/
 └── harnesses/
     ├── claude-code/settings.json   # e.g. only the tool's hooks
     └── codex/hooks.json
 ```
 
-Each directory under `tools/` is an overlay with the same structure and rules as a private overlay. List the files the tool installs itself, such as the scripts its hooks run, under `requires` in `tool.json`; the build skips the tool on machines where any of them is missing, so the tool's settings appear only where it is installed. Keep those files owned by the tool's installer instead of copying them into the registry. Tool overlays layer in name order after the public sources and before `AI_REGISTRY_OVERLAY` entries, so private overlays still override them. Because lists append, a tool's hook entries join the registry's hooks for the same event instead of replacing them.
+Each directory under `tools/` is an overlay with the same structure and rules as a private overlay. A hook script the registry ships goes in the tool's `hooks/` folder: the build installs it beside the Claude Code harness hooks in `${CLAUDE_CONFIG_DIR:-~/.claude}/hooks/`, where Claude Code, Codex and Antigravity hook commands can run it, and fails when another hook already uses its name. List the files the tool installs itself, such as the scripts its own installer's hooks run, under `requires` in `tool.json`; the build skips the tool on machines where any of them is missing, so the tool's settings appear only where it is installed. Keep those files owned by the tool's installer instead of copying them into the registry. Tool overlays layer in name order after the public sources and before `AI_REGISTRY_OVERLAY` entries, so private overlays still override them. Because lists append, a tool's hook entries join the registry's hooks for the same event instead of replacing them.
 
 Harness edits reach a tool overlay only inside what it defines, or when they belong to the tool. List text that identifies the tool's own settings values, such as its install directory, under `owns` in `tool.json`: added list entries and changed values containing it sync into the tool's overlay, so a tool that rewrites its hooks on update, or whose installer runs again on another machine, updates its overlay once for every machine. Other edits go to the public source or a private overlay, which win ties, and entries a harness adds to a list never go to a tool overlay unless they carry its marker. Deleting a tool's directory removes its skills, commands, and settings from the generated output and harness files on the next build.
 
+A tool can also link files into folders another program owns, which bootstrap applies after the harness homes. Each `links` entry in `tool.json` names a `source`, a `target` and an optional `description`; both paths expand `~` and `${NAME:-fallback}`, and the target's folders may be glob patterns, such as `${T3CODE_HOME:-~/.t3}/{userdata,dev}/providers/antigravity/*/config/AGENTS.md`, which links into every matching folder that exists. Bootstrap replaces an empty file at a target and keeps a file with content or a directory with a warning; links it made stay after the tool is deleted.
+
 Tool overlays are public. Settings sync writes the home directory back as `<%- env('HOME') %>`, and other machine paths need template tokens; keep private details in a private overlay.
 
-The [REA overlay](tools/rea/README.md) shares its installation across projects and supplies a harness-specific `use-rea` skill. Its MCP server is opt-in, so ordinary agent sessions do not start it.
+The [REA overlay](tools/rea/README.md) shares its installation across projects and supplies a harness-specific `use-rea` skill. Its MCP server is opt-in, so ordinary agent sessions do not start it. The [Agent Pages guard](tools/agent-pages/README.md) ships a hook script with its declarations for three harnesses, and [T3 Code Antigravity links](tools/t3code-antigravity/README.md) gives T3-hosted Antigravity sessions the global rule, MCP servers and hooks.
+
+A tool with tests keeps a `justfile` in its directory; root `just test`, `just check`, `just coverage`, `just fmt` and `just fix` run each tool's recipe of the same name through `just tools <recipe>`.
 
 #### Adding a tool
 
@@ -390,7 +395,7 @@ The Antigravity harness compiles `.output/antigravity/`, which bootstrap applies
 - `skills/` holds every registry skill, because Antigravity reads neither `~/.agents/skills` nor `~/.claude/skills`, plus Antigravity-only harness skills under `harnesses/antigravity/skills/`, which win a name collision
 - every command ships as a skill named like its Codex counterpart (`command-<filename>` or its frontmatter `name`) with `disable-model-invocation: true`; the CLI turns each skill into a slash command, so `--brain-dump.md` runs as `/command-brain-dump`
 - `mcp_config.json` syncs both ways with `harnesses/antigravity/mcp_config.json`, but bootstrap writes its `mcpServers` entries into the live `~/.gemini/config/mcp_config.json` instead of linking it, because `agy mcp add` replaces a symlinked file with a regular one; servers added with `agy mcp add` are kept, and their `headers` and `env` stay local
-- `hooks.json` declares the registry's named hook entries (the `agent-pages` guard); bootstrap writes each named entry into the live `~/.gemini/config/hooks.json` and removes one the registry stops declaring, leaving entries other tools such as Orca write there alone
+- `hooks.json` declares the registry's named hook entries, which tool overlays such as the Agent Pages guard supply; bootstrap writes each named entry into the live `~/.gemini/config/hooks.json` and removes one the registry stops declaring, leaving entries other tools such as Orca write there alone
 - `~/.gemini/antigravity-cli/settings.json` stays Antigravity-owned
 
 ### Bootstrap Overrides

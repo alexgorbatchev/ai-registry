@@ -35,7 +35,16 @@ Before the first edit that changes project code or configuration, load `programm
 
 When a new Git worktree lacks the primary checkout's gitignored dependencies or build caches and `wt` is available, run `wt step copy-ignored` in it before installing or building. If it reports reflinked copies, they share storage with the source: exclude them from task disk budgets even though `du` reports their full size.
 
-Treat incoming user requests as a FIFO request queue, not interruptions, unless the user clearly states to stop, cancel, or reprioritize the current work; direct answers and clarifications apply to the current item. When multiple requests form a queue, finish the current item before starting the next, and append the queue to the end of every message to the user, marking each item as done, in progress, or queued. Once all items are done, include the completed queue on that final reply and discard it; later requests start fresh and form a new queue only when another set of requests accumulates.
+Treat incoming user requests as a FIFO request queue, not interruptions, unless the user clearly states to stop, cancel, or reprioritize the current work; direct answers and clarifications apply to the current item. When multiple requests form a queue, finish the current item before starting the next, and append a one-item-per-line list (never a single-line summary) at the end of every message to the user in this exact format, bolding the active item:
+
+```markdown
+**Queue**
+- Done: first request
+- **In progress: current request**
+- Queued: next request
+```
+
+Once all items are done, include the completed queue on that final reply and discard it; later requests start fresh and form a new queue only when another set of requests accumulates.
 
 When execution of a work queue is authorized, resume owned unfinished work, then claim eligible work within that queue by established priority and dependencies. Continue after each completed task without another approval. Approval to implement individual tickets does not by itself authorize draining a work queue. Preserve review-only requests, explicit ordering, publication limits, and execution budgets.
 

@@ -1,9 +1,8 @@
 import { existsSync } from "fs";
-import { mkdir, readFile, readdir, writeFile } from "fs/promises";
+import { mkdir, readFile, writeFile } from "fs/promises";
 import { homedir } from "os";
 import { join } from "path";
 
-import { getErrorCode } from "../../lib/getErrorCode";
 import type { IBootstrapTarget, IHarnessBuildContext, IUnifiedHarnessPlugin } from "../../lib/harnessBuild";
 import { logHarnessSkillOverrides } from "../../lib/logHarnessSkillOverrides";
 import { stageCommandSkills } from "../../lib/stageCommandSkills";
@@ -27,31 +26,8 @@ const MCP_SERVER_LIVE_ONLY_KEYS = ["headers", "env"];
 // entries there, as it does MCP servers, rather than linking the file.
 const HOOKS_FILE_NAME = "hooks.json";
 
-// T3 Code runs Antigravity as `agy acp --gemini-dir <provider folder>`, one private folder per
-// provider instance under `${T3CODE_HOME:-~/.t3}/<userdata|dev>/providers/antigravity/`. That
-// session reads its rule, MCP servers and hooks from the folder's `config/`, where T3 links only
-// `skills` from `~/.gemini/config`, so bootstrap links these entries there too.
-const T3_STATE_DIR_NAMES = ["userdata", "dev"];
-const T3_SHARED_ENTRY_NAMES = [RULES_FILE_NAME, MCP_CONFIG_FILE_NAME, HOOKS_FILE_NAME];
-
 function getConfigDir(): string {
   return join(homedir(), ".gemini", "config");
-}
-
-async function getT3ProviderDirs(): Promise<string[]> {
-  const t3Home = process.env.T3CODE_HOME?.trim() || join(homedir(), ".t3");
-  const providerDirs: string[] = [];
-  for (const stateDirName of T3_STATE_DIR_NAMES) {
-    const providersDir = join(t3Home, stateDirName, "providers", "antigravity");
-    const entries = await readdir(providersDir, { withFileTypes: true }).catch((error: unknown) => {
-      if (getErrorCode(error) === "ENOENT") return [];
-      throw error;
-    });
-    for (const entry of entries) {
-      if (entry.isDirectory()) providerDirs.push(join(providersDir, entry.name));
-    }
-  }
-  return providerDirs.sort();
 }
 
 // Antigravity turns every skill into a slash command and honors
@@ -122,17 +98,6 @@ async function getBootstrapTargets(outputDir: string): Promise<IBootstrapTarget[
       tables: [[]],
       liveOnlyEntryKeys: [],
     },
-    // Links to the live files rather than the output, so the entries applied above and
-    // later edits made with `agy` reach T3-hosted sessions as well.
-    ...(await getT3ProviderDirs()).flatMap((providerDir) =>
-      T3_SHARED_ENTRY_NAMES.map((entryName): IBootstrapTarget => ({
-        kind: "link",
-        sourcePath: join(configDir, entryName),
-        targetPath: join(providerDir, "config", entryName),
-        description: `Antigravity ${entryName} for T3 Code`,
-        keepExistingContent: true,
-      })),
-    ),
   ];
 }
 

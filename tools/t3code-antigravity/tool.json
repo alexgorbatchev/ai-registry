@@ -1,0 +1,19 @@
+{
+  "links": [
+    {
+      "description": "Antigravity AGENTS.md for T3 Code",
+      "source": "~/.gemini/config/AGENTS.md",
+      "target": "${T3CODE_HOME:-~/.t3}/{userdata,dev}/providers/antigravity/*/config/AGENTS.md"
+    },
+    {
+      "description": "Antigravity mcp_config.json for T3 Code",
+      "source": "~/.gemini/config/mcp_config.json",
+      "target": "${T3CODE_HOME:-~/.t3}/{userdata,dev}/providers/antigravity/*/config/mcp_config.json"
+    },
+    {
+      "description": "Antigravity hooks.json for T3 Code",
+      "source": "~/.gemini/config/hooks.json",
+      "target": "${T3CODE_HOME:-~/.t3}/{userdata,dev}/providers/antigravity/*/config/hooks.json"
+    }
+  ]
+}

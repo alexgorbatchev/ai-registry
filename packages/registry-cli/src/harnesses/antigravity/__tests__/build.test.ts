@@ -44,11 +44,7 @@ function getBootstrapTargets(): NonNullable<typeof plugin.getBootstrapTargets> {
 }
 
 describe("Antigravity harness build plugin", () => {
-  const originalT3Home = process.env.T3CODE_HOME;
-
   afterEach(async () => {
-    if (originalT3Home === undefined) delete process.env.T3CODE_HOME;
-    else process.env.T3CODE_HOME = originalT3Home;
     await rm(TEST_ROOT, { force: true, recursive: true });
   });
 
@@ -139,8 +135,6 @@ describe("Antigravity harness build plugin", () => {
   it("links the output into ~/.gemini/config and writes MCP servers and named hooks into its settings files", async () => {
     const outputDir = await createTestDirectory();
     const configDir = join(homedir(), ".gemini", "config");
-    // A T3 Code home with no Antigravity provider folders adds no targets.
-    process.env.T3CODE_HOME = join(outputDir, "t3");
 
     expect(await getBootstrapTargets()(outputDir)).toEqual([
       {
@@ -166,40 +160,6 @@ describe("Antigravity harness build plugin", () => {
         liveOnlyEntryKeys: [],
       },
     ]);
-  });
-
-  it("links the global rule, MCP servers and hooks into every T3 Code Antigravity provider folder", async () => {
-    const t3Home = join(await createTestDirectory(), "t3");
-    const configDir = join(homedir(), ".gemini", "config");
-    const providerDirs = [
-      join(t3Home, "dev", "providers", "antigravity", "b2"),
-      join(t3Home, "userdata", "providers", "antigravity", "a1"),
-    ];
-    for (const providerDir of providerDirs) await mkdir(join(providerDir, "config"), { recursive: true });
-    await writeTestFile(t3Home, "userdata/providers/antigravity/stray-file", "");
-    process.env.T3CODE_HOME = t3Home;
-
-    const targets = await getBootstrapTargets()(join(t3Home, "output"));
-
-    expect(targets.filter((target) => target.kind === "link")).toEqual(
-      providerDirs.flatMap((providerDir) =>
-        ["AGENTS.md", "mcp_config.json", "hooks.json"].map((entryName) => ({
-          kind: "link",
-          sourcePath: join(configDir, entryName),
-          targetPath: join(providerDir, "config", entryName),
-          description: `Antigravity ${entryName} for T3 Code`,
-          keepExistingContent: true,
-        })),
-      ),
-    );
-  });
-
-  it("fails when a T3 Code provider folder cannot be listed", async () => {
-    const t3Home = join(await createTestDirectory(), "t3");
-    await writeTestFile(t3Home, "userdata/providers/antigravity", "not a directory\n");
-    process.env.T3CODE_HOME = t3Home;
-
-    await expect(getBootstrapTargets()(join(t3Home, "output"))).rejects.toThrow("ENOTDIR");
   });
 
   it("recovers an edited command skill into its command source without the injected invocation flag", async () => {

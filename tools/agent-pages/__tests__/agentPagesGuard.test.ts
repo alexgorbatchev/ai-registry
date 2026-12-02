@@ -235,7 +235,7 @@ test("session start lists held cards, waiting cards and unreceived answers for t
   reply("/api/pages/d2", { handBack: { pickedUpAt: null } });
   reply("/api/pages/d3", { handBack: { pickedUpAt: "2026-12-01T09:00:00.000Z" } });
   const context: string = (await run("SessionStart", { source: "startup" })).hookSpecificOutput.additionalContext;
-  expect(context).toContain("ask the owner with ask, never in chat");
+  expect(context).toContain("ask the owner one simple yes/no or pick-one question in chat");
   expect(context).toContain('Held by this session (1):\n- "Fix login" · card c1 · in_progress · note owed');
   expect(context).toContain('Waiting for an agent in monorepo (12), first to take first:\n- "Add export" · card c2');
   expect(context).toContain("- …and 2 more; my_work lists them all");
@@ -350,7 +350,7 @@ test("stop asks for a closing question to be published unless this turn publishe
   });
   const question = { last_assistant_message: "Tests pass. Should I deploy?" };
   expect((await run("Stop", question)).reason).toBe(
-    "Your last message asks something. If you are waiting for the owner, publish the question with the agent-pages ask tool; otherwise finish.",
+    "Your last message asks something. If it needs visual evidence or holds several questions, publish it with the agent-pages ask tool; one simple question stays in chat, so finish.",
   );
 
   now = new Date(TURN_START.getTime() + 60_000);
@@ -661,7 +661,7 @@ test("antigravity: stop reads the final message from the transcript to catch a c
   expect(output).toEqual({
     decision: "continue",
     reason:
-      "Your last message asks something. If you are waiting for the owner, publish the question with the agent-pages ask tool; otherwise finish.",
+      "Your last message asks something. If it needs visual evidence or holds several questions, publish it with the agent-pages ask tool; one simple question stays in chat, so finish.",
   });
 
   const unreachable = await runGuard("antigravity", agyInput("Stop", { executionNum: 0 }), {

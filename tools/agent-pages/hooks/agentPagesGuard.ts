@@ -29,7 +29,7 @@ const MAX_UPDATE_SUBSCRIPTIONS = 5;
 const MAX_PUBLISH_CHECKS = 10;
 
 const RULE =
-  "Agent Pages is the owner's work board: find work with the agent-pages tools (my_work, claim), post progress with note, finish with done or release, and ask the owner with ask, never in chat or with a built-in question tool.";
+  "Agent Pages is the owner's work board: find work with the agent-pages tools (my_work, claim), post progress with note, finish with done or release, and ask the owner one simple yes/no or pick-one question in chat, and with ask when the decision needs visual evidence or holds several questions, never with a built-in question tool.";
 
 type Json = Record<string, unknown>;
 
@@ -680,7 +680,7 @@ async function checkStop(
     })) === false
   ) {
     reasons.push(
-      "Your last message asks something. If you are waiting for the owner, publish the question with the agent-pages ask tool; otherwise finish.",
+      "Your last message asks something. If it needs visual evidence or holds several questions, publish it with the agent-pages ask tool; one simple question stays in chat, so finish.",
     );
   }
   if (!reasons.length) return NONE;

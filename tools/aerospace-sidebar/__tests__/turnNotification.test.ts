@@ -3,8 +3,8 @@ import { chmod, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { factory_testDirectory } from "./fixtures";
 import { parse } from "shell-quote";
-import type { Runner } from "../herdr";
-import { spawnRunner } from "../herdr";
+import type { Runner } from "../../../harnesses/claude-code/hooks/herdr";
+import { spawnRunner } from "../../../harnesses/claude-code/hooks/herdr";
 import {
   buildFocusCommand,
   buildPushArguments,
@@ -14,9 +14,9 @@ import {
   parseAgent,
   resolveTarget,
   runStop,
-} from "../turnNotification";
+} from "../hooks/turnNotification";
 
-const HOOK = join(import.meta.dir, "..", "turnNotification.ts");
+const HOOK = join(import.meta.dir, "..", "hooks", "turnNotification.ts");
 
 const T3_THREAD = "ab49f601-7254-4234-a7d6-b65abdee00b3";
 const T3_APP_LINK = `t3code://threads/ded656bc-3e4c-42b3-be26-65fb25c7f480/${T3_THREAD}`;

@@ -1,4 +1,5 @@
 import { quote } from "shell-quote";
+// The source and generated hook both sit three levels below the registry root.
 import {
   type Environment,
   paneHostsProcess,
@@ -8,8 +9,9 @@ import {
   spawnRunner,
   spawnWithStatus,
   type StatusRunner,
-} from "./herdr";
-import { readT3Thread, resolveT3Session, type T3Session } from "./t3";
+} from "../../../harnesses/claude-code/hooks/herdr";
+import { readT3Thread } from "./readT3Thread";
+import { resolveT3Session, type T3Session } from "../../../harnesses/claude-code/hooks/t3";
 
 const SIDEBAR_CLI = "aerospace-sidebar";
 

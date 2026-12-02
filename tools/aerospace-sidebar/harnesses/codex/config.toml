@@ -1,0 +1,6 @@
+[[hooks.Stop]]
+
+[[hooks.Stop.hooks]]
+type = "command"
+command = 'bun "$HOME/.claude/hooks/turnNotification.ts" codex'
+timeout = 10

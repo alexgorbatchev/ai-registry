@@ -21,6 +21,8 @@ export type IHarnessBuildContextOptions = {
   settingsSyncRegistry?: ISettingsSyncRegistry;
   // Records each staged file's source, as the real build does for sync-back.
   sourcePathByOutputPath?: Map<string, string>;
+  // Tool and private overlays in layering order.
+  overlayDirs?: string[];
 };
 
 // Builds one harness from `<repositoryRoot>/harnesses/<target>` into
@@ -35,7 +37,7 @@ export function createHarnessBuildContext(
   const { sourcePathByOutputPath } = options;
   return {
     harnessDir: join(repositoryRoot, "harnesses", target),
-    overlayDirs: [],
+    overlayDirs: options.overlayDirs ?? [],
     outputDir,
     systemPromptPath: join(repositoryRoot, "system", "system.md"),
     assets: {

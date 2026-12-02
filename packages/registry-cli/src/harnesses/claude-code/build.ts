@@ -1,4 +1,4 @@
-import { mkdir } from "fs/promises";
+import { mkdir, readdir } from "fs/promises";
 import { existsSync } from "fs";
 import { homedir } from "os";
 import { join } from "path";
@@ -12,6 +12,9 @@ const MEMORY_FILE_NAME = "CLAUDE.md";
 // `settings.json`; `/keybindings` and installers write `keybindings.json`.
 const SYNCED_SETTINGS_FILE_NAMES = ["settings.json", "keybindings.json"];
 const SKILLS_DIR_NAME = "skills";
+// Bootstrap links the output's `hooks/` as the Claude Code home's `hooks/`, the folder
+// the registry's Claude Code, Codex and Antigravity hook commands run scripts from.
+const HOOKS_DIR_NAME = "hooks";
 // Claude Code reads user-scope MCP servers only from its global config file, which
 // also holds its runtime state. The build renders the registry's `claude.json` with
 // overlays merged into the generated output; bootstrap writes its `mcpServers` entries
@@ -32,6 +35,25 @@ async function stageHarnessFiles(context: IHarnessBuildContext, claudeCodeOutput
     const settingsPath = join(claudeCodeOutputDir, fileName);
     if (existsSync(settingsPath)) {
       context.buildSupport.syncSettingsFile(settingsPath);
+    }
+  }
+}
+
+// An overlay ships the scripts its hook commands run in its own `hooks/` folder, so
+// deleting the overlay removes them with its settings. Each lands beside the harness's
+// hooks; a name another hook already uses fails the build.
+async function stageOverlayHooks(context: IHarnessBuildContext, claudeCodeOutputDir: string): Promise<void> {
+  const hooksDir = join(claudeCodeOutputDir, HOOKS_DIR_NAME);
+  for (const overlayDir of context.overlayDirs) {
+    const overlayHooksDir = join(overlayDir, HOOKS_DIR_NAME);
+    if (!existsSync(overlayHooksDir)) continue;
+    for (const entryName of (await readdir(overlayHooksDir)).sort()) {
+      const sourcePath = join(overlayHooksDir, entryName);
+      const outputPath = join(hooksDir, entryName);
+      if (existsSync(outputPath)) {
+        throw new Error(`Overlay hook ${sourcePath} has the same name as a hook another source already ships`);
+      }
+      await context.buildSupport.stageSourcePath(sourcePath, outputPath);
     }
   }
 }
@@ -151,6 +173,7 @@ async function buildOutput(context: IHarnessBuildContext): Promise<void> {
 
   await context.buildSupport.stageHarnessSkills(context, skillsDir);
   await stageHarnessFiles(context, claudeCodeOutputDir);
+  await stageOverlayHooks(context, claudeCodeOutputDir);
   await stageMcpServers(context, claudeCodeOutputDir);
   await mkdir(commandsDir, { recursive: true });
   await context.buildSupport.stageRegistryAssets(context, { commandsDir, skillsDir });

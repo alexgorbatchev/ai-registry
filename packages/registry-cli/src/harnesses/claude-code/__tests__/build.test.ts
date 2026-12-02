@@ -153,6 +153,44 @@ describe("Claude Code harness build", () => {
     );
   });
 
+  it("ships each overlay's hook scripts beside the harness hooks, recording their overlay source", async () => {
+    const repositoryRoot = await createOutputDirectory();
+    await writeHarnessFixture(repositoryRoot);
+    await writeTestFile(repositoryRoot, "harnesses/claude-code/hooks/harnessHook.ts", "// harness\n");
+    const guardPath = await writeTestFile(repositoryRoot, "tools/guard/hooks/guard.ts", "// guard\n");
+    await writeTestFile(repositoryRoot, "overlay/hooks/private.ts", "// private\n");
+    const sourcePathByOutputPath = new Map<string, string>();
+
+    await buildOutput(repositoryRoot, {
+      skills: [],
+      commands: [],
+      overlayDirs: [
+        join(repositoryRoot, "tools", "guard"),
+        join(repositoryRoot, "tools", "no-hooks"),
+        join(repositoryRoot, "overlay"),
+      ],
+      sourcePathByOutputPath,
+    });
+
+    const hooksDir = join(repositoryRoot, ".output", "claude-code", "hooks");
+    expect((await readdir(hooksDir)).sort()).toEqual(["guard.ts", "harnessHook.ts", "private.ts"]);
+    expect(await readFile(join(hooksDir, "guard.ts"), "utf-8")).toBe("// guard\n");
+    expect(sourcePathByOutputPath.get(join(hooksDir, "guard.ts"))).toBe(guardPath);
+  });
+
+  it("fails when an overlay hook is named like a hook another source ships", async () => {
+    const repositoryRoot = await createOutputDirectory();
+    await writeHarnessFixture(repositoryRoot);
+    await writeTestFile(repositoryRoot, "harnesses/claude-code/hooks/guard.ts", "// harness\n");
+    await writeTestFile(repositoryRoot, "tools/guard/hooks/guard.ts", "// guard\n");
+
+    await expect(
+      buildOutput(repositoryRoot, { skills: [], commands: [], overlayDirs: [join(repositoryRoot, "tools", "guard")] }),
+    ).rejects.toThrow(
+      `Overlay hook ${join(repositoryRoot, "tools", "guard", "hooks", "guard.ts")} has the same name as a hook another source already ships`,
+    );
+  });
+
   it("generates the cll helper for litellm", async () => {
     const repositoryRoot = await createOutputDirectory();
     await writeHarnessFixture(repositoryRoot);

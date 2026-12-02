@@ -47,7 +47,9 @@
       "source": "alexgorbatchev/issue-tracker-cli",
       "sourceType": "github",
       "skillPath": "skills/issue-tracker/SKILL.md",
-      "computedHash": ""
+      "commit": "066386b9c1c6f4804795e0f914d177c23efee697",
+      "computedHash": "b220c8986404ba9033ce608a40d0c60e7a6cb88074238c76821a1d3ccbec03ea",
+      "installMode": "copy"
     },
     "reverse-engineer-anything": {
       "source": "morluto/rea",

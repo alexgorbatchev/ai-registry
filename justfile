@@ -56,10 +56,23 @@ skills-update:
     just registry-cli skills-update
     just build
 
-# Run the registry CLI and Claude Code hooks coverage gates
+# Run a recipe in every tool overlay whose justfile defines it, such as `just tools test`
+[positional-arguments]
+tools recipe:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for justfile in tools/*/justfile; do
+      [[ -e "$justfile" ]] || continue
+      if just --justfile "$justfile" --summary | tr ' ' '\n' | grep -qxF "$1"; then
+        just --justfile "$justfile" --working-directory "${justfile%/justfile}" "$1"
+      fi
+    done
+
+# Run the registry CLI, Claude Code hooks and tool overlay coverage gates
 coverage:
     just registry-cli coverage
     just claude-code-hooks coverage
+    just tools coverage
 
 # Run every package's tests
 test:
@@ -71,6 +84,7 @@ test:
     just ux-flow-redesign test
     just ux-flow-implementation test
     just cpu-mem-debugging test
+    just tools test
 
 # Apply formatting in every package
 fmt:
@@ -82,6 +96,7 @@ fmt:
     just ux-flow-redesign fmt
     just ux-flow-implementation fmt
     just cpu-mem-debugging fmt
+    just tools fmt
 
 # Apply lint fixes and formatting in every package
 fix:
@@ -93,6 +108,7 @@ fix:
     just ux-flow-redesign fix
     just ux-flow-implementation fix
     just cpu-mem-debugging fix
+    just tools fix
 
 # Validate without modifying source files
 check: typecheck
@@ -104,6 +120,7 @@ check: typecheck
     just ux-flow-redesign check
     just ux-flow-implementation check
     just cpu-mem-debugging check
+    just tools check
 
 # Validate this repository's .cronrc
 cron-check:

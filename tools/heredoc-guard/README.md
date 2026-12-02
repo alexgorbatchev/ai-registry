@@ -7,4 +7,4 @@ Tool overlay that blocks shell heredocs in Claude Code and Codex Bash calls and 
 - A command is blocked when it contains `<<` (not part of a `<<<` here-string), followed by an optional `-`, an optional space and a delimiter that starts with a letter, `_`, a backslash or a quote, and the command contains a newline after it. A literal `\n` in the command text, such as one inside a quoted string, does not count. Single-line uses of `<<`, such as bit shifts, and here-strings pass. A multi-line command with `<<` followed by a word, such as a bit shift in an inline script, is also blocked.
 - Codex runs untrusted hooks only after approval: approve this one once per machine with `/hooks`.
 
-Behavior is tested in `__tests__/heredocGuard.test.ts`. Delete this directory to remove the guard.
+Behavior is tested in `__tests__/heredocGuard.test.ts`, run by `just test` in this directory and by root `just test` through `just tools test`. Delete this directory to remove the guard.

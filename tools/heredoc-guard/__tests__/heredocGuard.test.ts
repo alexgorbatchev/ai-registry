@@ -6,7 +6,7 @@ interface HookSettings {
   hooks: { PreToolUse: { matcher: string; hooks: { command: string }[] }[] };
 }
 
-const toolPath = resolve(import.meta.dir, "../tools/heredoc-guard/harnesses");
+const toolPath = resolve(import.meta.dir, "../harnesses");
 const harnesses = [
   { name: "claude-code", file: "claude-code/settings.json", fileTool: "Write tool" },
   { name: "codex", file: "codex/hooks.json", fileTool: "apply_patch" },

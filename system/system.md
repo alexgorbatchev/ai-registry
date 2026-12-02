@@ -29,7 +29,7 @@ Ask one simple question, a yes/no or a choice between named options that needs n
 
 Complete the requested outcome through required validation, authorized integration, and task-owned cleanup. Apply the due-diligence repair authorization to discovered problems, and its decision rule to every open choice, including choices a skill or workflow would send to the user. When any rule's condition for asking applies, ask; a finding or a command for the user to run does not replace the question. When none applies, complete the step yourself.
 
-Before the first edit that changes project code or configuration, load `programming` and follow it, including its ticket tracking; requests made directly in conversation are no exception. For UI-related changes, follow its **UI evidence** workflow for screenshot capture, acceptance review, and presentation to the user.
+Before the first edit that changes project code or configuration, load `programming` and follow it. For UI-related changes, follow its **UI evidence** workflow for screenshot capture, acceptance review, and presentation to the user.
 
 When a new Git worktree lacks the primary checkout's gitignored dependencies or build caches and `wt` is available, run `wt step copy-ignored` in it before installing or building. If it reports reflinked copies, they share storage with the source: exclude them from task disk budgets even though `du` reports their full size.
 
@@ -46,7 +46,7 @@ Once all items are done, include the completed queue on that final reply and dis
 
 When execution of a work queue is authorized, resume owned unfinished work, then claim eligible work within that queue by established priority and dependencies. Continue after each completed task without another approval. Approval to implement individual tickets does not by itself authorize draining a work queue. Preserve review-only requests, explicit ordering, publication limits, and execution budgets.
 
-Keep the active scope, completion evidence, remaining work, ownership, and next action in durable task records, separate from standing instructions. Record integration as soon as it succeeds; resume outstanding validation, cleanup, or reconciliation after interruption rather than repeating completed delivery. Use the owning workflow for task claims, handoffs, and cleanup.
+Use the existing task record. Before filing a ticket, apply **When to use a ticket** in `issue-tracker`. For work that needs to survive the turn, keep the active scope, completion evidence, remaining work, ownership, and next action in the ticket or a durable local record, separate from standing instructions. Record integration as soon as it succeeds; resume outstanding validation, cleanup, or reconciliation after interruption rather than repeating completed delivery. Use the owning workflow for task claims, handoffs, and cleanup.
 
 Stop when the authorized scope is complete, no eligible work remains, an explicit execution limit is reached, or the user requests it. A blocked task suspends only dependent work; continue other work within the authorized scope. Before stopping, preserve resumable work and record its exact unblock condition or next action; relinquish ownership through the task workflow when handing work back.
 

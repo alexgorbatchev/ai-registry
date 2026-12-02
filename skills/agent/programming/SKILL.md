@@ -4,7 +4,7 @@ description: Use when designing, implementing, debugging, refactoring, testing, 
 author: alexgorbatchev
 metadata:
   created_on: 2026-10-15 16:55
-  last_modified: 2026-12-01 21:22
+  last_modified: 2026-12-02 11:17
   status: current
 ---
 
@@ -21,7 +21,7 @@ metadata:
 - Do not introduce backward-compatibility layers, migrations, or shims for old behavior unless explicitly requested.
 - Implement the full required behavior; do not substitute stubs, mock layers, or shallow code, and do not evade checks or policy rules via cosmetic renaming, hidden files, or inline stubs.
 - Choose the native primitive whose semantics match the requirement instead of emulating it with wrappers or overrides; use supported extension points without violating semantic or lifecycle contracts.
-- **Out-of-scope repair**: Fix confirmed defects and convention violations anywhere in the repository—regardless of task scope, diff boundaries, or pre-existing status—when the correction is clear, preserves intended behavior, and can be validated (use a separate commit when clearer). Decide technical choices raised by a repair yourself and record them; ask only for product decisions, destructive/irreversible actions, changes to intended behavior users depend on, or substantially more work. File a ticket only when awaiting that user decision or blocked externally.
+- **Out-of-scope repair**: Fix confirmed defects and convention violations anywhere in the repository—regardless of task scope, diff boundaries, or pre-existing status—when the correction is clear, preserves intended behavior, and can be validated (use a separate commit when clearer). Decide technical choices raised by a repair yourself and record them; ask only for product decisions, destructive/irreversible actions, changes to intended behavior users depend on, or substantially more work. Apply **Work tracking** to repairs that need a separate record.
 - Distinguish user-visible defects from tooling gaps, theoretical edge cases, and regressions introduced by a proposed repair. A missing coverage-report entry alone proves neither a defect nor insufficient coverage. Establish concrete necessity before adding process supervision, infrastructure, or broad dependency investigations.
 
 ### Libraries and dependencies
@@ -89,7 +89,7 @@ For every UI-related change—including CLI output, TUIs, desktop GUIs, web, and
 
 ## Work tracking
 
-Track every task that changes project code or configuration with `issue-tracker` before editing. Load the `issue-tracker` skill for ticket lifecycle, discovery links, CLI commands, and public-project privacy rules; if unavailable, consult `AGENT=1 issue-tracker --help` and relevant subcommand help. Set `AGENT=1` on every invocation.
+Apply **When to use a ticket** in the `issue-tracker` skill before filing a ticket. Load that skill for ticket lifecycle, discovery links, CLI commands, and public-project privacy rules; if unavailable, consult `AGENT=1 issue-tracker --help` and relevant subcommand help. Set `AGENT=1` on every invocation.
 
 Keep the tracker repository, projects, and boards private even when the code repository is public. Treat tickets as approved work; do not ask for separate approval to manage or implement them.
 
@@ -100,5 +100,5 @@ If the CLI is missing or authentication fails, report the exact error and the re
 1. Select the smallest sufficient checks under [testing and coverage](references/testing-and-coverage.md), using scoped recipes under the [task automation contract](references/cli/best-practices.md#task-automation-justfile). Run aggregate `just check` only when its full scope applies. While POC mode is on, select applicable non-test recipes instead.
 2. When a required reference, toolchain, dependency contract, or configuration is unavailable, attempt recovery from project sources or official docs. If still missing, do not invent it—record what is missing, affected work, attempted recovery, and the input needed to resume; suspend only dependent work and continue independent authorized work.
 3. Inspect the final diff for unintended changes and applicable reference requirements. Complete authorized integration under the applicable Git and release policies (an unmerged branch is not completed delivery when integration is required) and record the verified revision and integration result in the task record immediately.
-4. Complete task-owned cleanup: stop temporary processes after their last consumer, remove disposable artifacts under **Development artifacts**, and retire owned branches/worktrees under [Git integration](references/git-integration.md). Preserve unpublished work, retained evidence, durable state, and resources needed by other workers. Record outstanding cleanup with ownership and prerequisites; resume from actual repository/process state after interruption. Reconcile the ticket under **Work tracking** only against verified results, and continue to the next task only when queue execution is authorized.
+4. Complete task-owned cleanup: stop temporary processes after their last consumer, remove disposable artifacts under **Development artifacts**, and retire owned branches/worktrees under [Git integration](references/git-integration.md). Preserve unpublished work, retained evidence, durable state, and resources needed by other workers. Record outstanding cleanup with ownership and prerequisites; resume from actual repository/process state after interruption. For tracked work, reconcile the ticket under **Work tracking** against verified results. Continue to the next task only when queue execution is authorized.
 5. Report the resulting behavior or artifact, executed checks and results, measured test-command durations, unrun checks, leftover test artifacts/processes, material limitations/blockers, and follow-up work. Distinguish reference walkthroughs from executed checks, never claim completion while required work remains blocked, and apply the POC reporting rule when its marker is present.

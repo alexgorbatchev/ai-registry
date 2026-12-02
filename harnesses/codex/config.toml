@@ -60,41 +60,6 @@ type = "command"
 command = 'bun "$HOME/.claude/hooks/turnNotification.ts" codex'
 timeout = 10
 
-# The Agent Pages guard: work list at session start, owner answers on each prompt, the built-in question
-# tool denied, and a turn kept open once while a held card owes a note. It does nothing without AGENT_PAGES_URL.
-[[hooks.SessionStart]]
-
-[[hooks.SessionStart.hooks]]
-type = "command"
-command = 'bun "$HOME/.claude/hooks/agentPagesGuard.ts" codex'
-timeout = 10
-
-[[hooks.UserPromptSubmit]]
-
-[[hooks.UserPromptSubmit.hooks]]
-type = "command"
-command = 'bun "$HOME/.claude/hooks/agentPagesGuard.ts" codex'
-timeout = 10
-
-[[hooks.PreToolUse]]
-matcher = "^(.*_)?request_user_input(_async)?$"
-
-[[hooks.PreToolUse.hooks]]
-type = "command"
-command = 'bun "$HOME/.claude/hooks/agentPagesGuard.ts" codex'
-timeout = 10
-
-[[hooks.Stop]]
-
-[[hooks.Stop.hooks]]
-type = "command"
-command = 'bun "$HOME/.claude/hooks/agentPagesGuard.ts" codex'
-timeout = 10
-
-# Questions for the owner go to Agent Pages; this removes the built-in question tool even before the hooks are approved.
-[tools.experimental_request_user_input]
-enabled = false
-
 [marketplaces]
 alexgorbatchev = { source_type = "git", source = "https://github.com/alexgorbatchev/claude-workspace.git" }
 

@@ -13,10 +13,10 @@ import {
   resolveCookieCommand,
   resolveGitRepository,
   runGuard,
-} from "../agentPagesGuard";
+} from "../hooks/agentPagesGuard";
 import { factory_testDirectory } from "./fixtures";
 
-const HOOK = join(import.meta.dir, "..", "agentPagesGuard.ts");
+const HOOK = join(import.meta.dir, "..", "hooks", "agentPagesGuard.ts");
 const SESSION = "11111111-2222-3333-4444-555555555555";
 const SESSION_KEY = `claude_code:${SESSION}`;
 const TURN_START = new Date("2026-12-01T10:00:00.000Z");

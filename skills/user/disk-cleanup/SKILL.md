@@ -4,7 +4,7 @@ description: Use when inspecting development, home-directory, or Docker disk usa
 author: alexgorbatchev
 metadata:
   created_on: '2026-10-05 07:10'
-  last_modified: 2026-12-01 10:58
+  last_modified: 2026-12-02 07:08
   status: current
 ---
 
@@ -97,6 +97,18 @@ Supplement `worktrees list` with all four operator checks before proposing works
 4. **Ownership:** Resolve Git metadata, owning repository, and registration; distinguish valid registered worktree, standalone clone, and broken reference (`.workspaces` does not imply a linked worktree). Preserve unknown or broken ownership.
 
 Report each candidate as `active`, `inactive with unpublished/local work`, `inactive and published`, or `unknown` with latest activity date/age and missing checks. Only an `inactive and published` candidate with all four checks complete may proceed to `worktrees remove` preview (recheck local changes, runtime use, and publication before removal). Standalone clones and broken references never qualify for `worktrees remove`.
+
+### T3 Code worktrees
+
+T3 Code creates linked worktrees under `~/.t3/worktrees/<project>/` and leaves detached ones (delegated tasks, reviews) behind after their threads finish. When cleaning them up:
+
+1. Inventory with `worktrees list --root ~/.t3/worktrees`; a `null` branch marks a detached worktree. T3's own worktree listing omits detached worktrees.
+2. Establish thread use from T3's state database opened read-only (`sqlite3 -readonly ~/.t3/userdata/statev2.sqlite`): each `orchestration_v2_projection_threads.payload_json` records `$.worktreePath` and `$.lineage.rootThreadId`. Compare with T3's thread list across all projects, including subagents, filtered to `preparing`, `queued`, `starting`, `running`, and `waiting`. A worktree bound to an unfinished thread, or to a thread whose root is unfinished, is `active`; archived, deleted, and finished threads do not keep it in use. An unreadable database or changed schema leaves thread use unknown.
+3. Complete the four staleness checks above for every remaining candidate.
+4. Remove registered worktrees nested inside a candidate (such as review checkouts under its `.tmp/`) first, under the same checks.
+5. A detached HEAD that no branch or tag retains blocks removal. When the request authorizes removing that worktree, first retain its HEAD on a local `preserve/<worktree-name>` branch in the owning repository and report the branch; otherwise preserve the worktree.
+6. Preview with `worktrees remove --root ~/.t3/worktrees`. When only ignored entries block it, review them: if they are solely reinstallable dependencies, build output, and caches, remove the worktree with native `git worktree remove` (no `--force`) from its owning repository; preserve worktrees holding env files, databases, evidence, or other non-regenerable ignored data.
+7. Leave non-worktree entries under `~/.t3/worktrees` untouched; they can be symlinks to retained evidence elsewhere. Never run recursive or `find -delete` cleanup there.
 
 ### Removal guards
 

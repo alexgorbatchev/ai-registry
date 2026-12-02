@@ -10,6 +10,7 @@ import { readGeneratedOutputManifest } from "../lib/readGeneratedOutputManifest"
 import { runCommand, type IRunCommandSpawn } from "../lib/runCommand";
 import { syncPublicScripts, type ISyncPublicScriptsResult } from "../lib/syncPublicScripts";
 import { getRegistryPaths, type IRegistryPaths } from "../lib/getRegistryPaths";
+import { getToolLinkTargets } from "../lib/getToolLinkTargets";
 
 // We import the static harness plugins to retrieve their bootstrap targets
 import agentsPlugin from "../harnesses/agents/build";
@@ -174,7 +175,11 @@ export async function bootstrapCommand(
       "Generated edits are recovered automatically when safe. Resolve any reported source conflict, unsupported recovery, or save failure before retrying; -y does not discard edits.",
   });
 
-  const bootstrapTargets = await getBootstrapTargets(dependencies.plugins, output);
+  const bootstrapTargets = [
+    ...(await getBootstrapTargets(dependencies.plugins, output)),
+    // After the harness targets, so tool links can point at files those targets write.
+    ...(await getToolLinkTargets(dependencies.registryPaths.tools)),
+  ];
   const manifest = await readGeneratedOutputManifest(output);
   if (manifest === null) {
     throw new Error(`Generated output manifest is missing from ${output}. Rebuild before bootstrapping.`);

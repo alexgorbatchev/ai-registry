@@ -4,7 +4,13 @@ import { mkdir, mkdtemp, rm, writeFile } from "fs/promises";
 import { homedir } from "os";
 import { delimiter, join, relative } from "path";
 
-import { getRegistryPaths, listToolOverlays, readToolManifest, resolvePathWithHome } from "../getRegistryPaths";
+import {
+  getRegistryPaths,
+  listToolOverlays,
+  readToolManifest,
+  resolvePathWithHome,
+  resolveToolPath,
+} from "../getRegistryPaths";
 
 const TEST_ROOT = factory_testRoot("getRegistryPaths");
 
@@ -138,7 +144,11 @@ describe("readToolManifest", () => {
     const toolDir = await mkdtemp(join(TEST_ROOT, "tool-"));
     await writeFile(join(toolDir, "tool.json"), JSON.stringify({ requires: ["bin/x"], owns: [".example-tool/"] }));
 
-    expect(readToolManifest(toolDir)).toEqual({ requires: [join(toolDir, "bin", "x")], owns: [".example-tool/"] });
+    expect(readToolManifest(toolDir)).toEqual({
+      requires: [join(toolDir, "bin", "x")],
+      owns: [".example-tool/"],
+      links: [],
+    });
     await rm(toolDir, { recursive: true, force: true });
   });
 
@@ -148,5 +158,63 @@ describe("readToolManifest", () => {
 
     expect(() => readToolManifest(toolDir)).toThrow(`"owns" must be a list of non-empty strings`);
     await rm(toolDir, { recursive: true, force: true });
+  });
+
+  it("reads links as written, with or without a description", async () => {
+    const toolDir = await mkdtemp(join(TEST_ROOT, "tool-"));
+    const links = [
+      {
+        source: "~/.host/settings.json",
+        target: "${HOST_HOME:-~/.host}/*/settings.json",
+        description: "Host settings",
+      },
+      { source: "settings.json", target: "~/.other/settings.json" },
+    ];
+    await writeFile(join(toolDir, "tool.json"), JSON.stringify({ links }));
+
+    expect(readToolManifest(toolDir)).toEqual({ requires: [], owns: [], links });
+    await rm(toolDir, { recursive: true, force: true });
+  });
+
+  it.each([
+    ["a list", { source: "a", target: "b" }],
+    ["a source", [{ target: "b" }]],
+    ["a non-empty target", [{ source: "a", target: " " }]],
+    ["a non-empty description", [{ source: "a", target: "b", description: "" }]],
+    ["objects", ["a"]],
+  ])("rejects links without %s", async (_case, links) => {
+    const toolDir = await mkdtemp(join(TEST_ROOT, "tool-"));
+    await writeFile(join(toolDir, "tool.json"), JSON.stringify({ links }));
+
+    expect(() => readToolManifest(toolDir)).toThrow(
+      `"links" must be a list of objects with non-empty "source" and "target" and an optional non-empty "description"`,
+    );
+    await rm(toolDir, { recursive: true, force: true });
+  });
+});
+
+describe("resolveToolPath", () => {
+  const originalValue = process.env.TOOL_PATH_TEST_HOME;
+
+  afterEach(() => {
+    if (originalValue === undefined) delete process.env.TOOL_PATH_TEST_HOME;
+    else process.env.TOOL_PATH_TEST_HOME = originalValue;
+  });
+
+  it("uses a variable that is set and the fallback, with ~ expanded, when it is unset or blank", () => {
+    process.env.TOOL_PATH_TEST_HOME = " /srv/host ";
+    expect(resolveToolPath("${TOOL_PATH_TEST_HOME:-~/.host}/config", "/tool")).toBe("/srv/host/config");
+    expect(resolveToolPath("${TOOL_PATH_TEST_HOME}/config", "/tool")).toBe("/srv/host/config");
+    process.env.TOOL_PATH_TEST_HOME = " ";
+    expect(resolveToolPath("${TOOL_PATH_TEST_HOME:-~/.host}/config", "/tool")).toBe(join(homedir(), ".host", "config"));
+    delete process.env.TOOL_PATH_TEST_HOME;
+    expect(resolveToolPath("${TOOL_PATH_TEST_HOME:-}config", "/tool")).toBe("/tool/config");
+  });
+
+  it("fails on a variable without a fallback that is not set", () => {
+    delete process.env.TOOL_PATH_TEST_HOME;
+    expect(() => resolveToolPath("${TOOL_PATH_TEST_HOME}/config", "/tool")).toThrow(
+      "${TOOL_PATH_TEST_HOME} is not set",
+    );
   });
 });

@@ -289,6 +289,35 @@ Override the targets with OPENCODE_CONFIG_DIR, CODEX_HOME, PI_CODING_AGENT_DIR, 
     expect(logLines).toContain("Fake servers are written to: " + join(homeDir, ".fake.json"));
   });
 
+  it("applies the links tool overlays declare into every matching folder after the harness targets", async () => {
+    const toolDir = join(root, "repo", "tools", "host-links");
+    await writeTestFile(
+      join(toolDir, "tool.json"),
+      JSON.stringify({
+        links: [
+          { source: join(homeDir, ".fake", "settings.json"), target: join(homeDir, "host", "*", "settings.json") },
+        ],
+      }),
+    );
+    await mkdir(join(homeDir, "host", "one"), { recursive: true });
+    await writeTestFile(join(homeDir, "host", "two", "settings.json"), "");
+    await writeTestFile(join(homeDir, "host", "three", "settings.json"), '{"host":true}\n');
+    spyOn(console, "warn").mockImplementation(() => {});
+
+    await bootstrapCommand(
+      { hasAutoConfirm: true },
+      createDependencies({ registryPaths: { ...registryPaths, tools: [toolDir] } }),
+    );
+
+    const settingsPath = join(homeDir, ".fake", "settings.json");
+    expect(await readlink(join(homeDir, "host", "one", "settings.json"))).toBe(settingsPath);
+    expect(await readlink(join(homeDir, "host", "two", "settings.json"))).toBe(settingsPath);
+    expect(await readFile(join(homeDir, "host", "three", "settings.json"), "utf-8")).toBe('{"host":true}\n');
+    expect(logLines).toContain(
+      "host-links settings.json now reads from: " + join(homeDir, "host", "one", "settings.json"),
+    );
+  });
+
   it("links over an empty file and keeps one with content when a target keeps existing content", async () => {
     const sharedPlugin: IUnifiedHarnessPlugin = {
       target: "shared",

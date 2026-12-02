@@ -37,32 +37,86 @@ export type IRegistryPaths = {
 
 const TOOL_MANIFEST_NAME = "tool.json";
 
+// A link bootstrap places in another program's folders, pointing at a file the
+// registry manages. `target` may select existing directories with glob patterns.
+export interface IToolLink {
+  source: string;
+  target: string;
+  description?: string;
+}
+
 export interface IToolManifest {
-  // Files the tool's own installer manages, such as the scripts its hooks run; `~`
-  // expands to the home directory and relative paths resolve from the tool's directory.
+  // Files the tool's own installer manages; `~` expands to the home directory and
+  // relative paths resolve from the tool's directory.
   requires: string[];
   // Text that identifies the tool's settings values, such as its install directory, so
   // the tool's own edits to harness settings sync into its overlay.
   owns: string[];
+  // Links bootstrap applies, with `source` and `target` resolved like `requires`.
+  links: IToolLink[];
+}
+
+const ENVIRONMENT_REFERENCE = /\$\{([A-Za-z_][A-Za-z0-9_]*)(:-([^}]*))?\}/g;
+
+// Expands `${NAME}` and `${NAME:-fallback}`, then `~`, and resolves a relative path from
+// `rootDir`. As in the shell, the fallback also replaces a variable set to blank text.
+export function resolveToolPath(inputPath: string, rootDir: string): string {
+  const expandedPath = inputPath.replace(
+    ENVIRONMENT_REFERENCE,
+    (reference: string, name: string, fallbackClause: string | undefined, fallback: string | undefined) => {
+      const value = process.env[name]?.trim();
+      if (value) return value;
+      if (fallbackClause === undefined) throw new Error(`${reference} is not set`);
+      return fallback ?? "";
+    },
+  );
+  return resolvePathWithHome(expandedPath, rootDir);
+}
+
+function getManifestValue(manifest: unknown, key: string): unknown {
+  return typeof manifest === "object" && manifest !== null ? Reflect.get(manifest, key) : undefined;
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
 }
 
 function readStringList(manifest: unknown, key: string, manifestPath: string): string[] {
-  const value = typeof manifest === "object" && manifest !== null ? Reflect.get(manifest, key) : undefined;
+  const value = getManifestValue(manifest, key);
   if (value === undefined) return [];
-  if (!Array.isArray(value) || !value.every((item) => typeof item === "string" && item.trim() !== "")) {
+  if (!Array.isArray(value) || !value.every(isNonEmptyString)) {
     throw new Error(`${manifestPath}: "${key}" must be a list of non-empty strings`);
   }
   return value;
 }
 
+function readLinks(manifest: unknown, manifestPath: string): IToolLink[] {
+  const value = getManifestValue(manifest, "links");
+  if (value === undefined) return [];
+  const error = new Error(
+    `${manifestPath}: "links" must be a list of objects with non-empty "source" and "target" and an optional non-empty "description"`,
+  );
+  if (!Array.isArray(value)) throw error;
+  return value.map((link: unknown): IToolLink => {
+    const source = getManifestValue(link, "source");
+    const target = getManifestValue(link, "target");
+    const description = getManifestValue(link, "description");
+    if (!isNonEmptyString(source) || !isNonEmptyString(target)) throw error;
+    if (description === undefined) return { source, target };
+    if (!isNonEmptyString(description)) throw error;
+    return { source, target, description };
+  });
+}
+
 // Reads a tool overlay's optional `tool.json`.
 export function readToolManifest(toolDir: string): IToolManifest {
   const manifestPath = join(toolDir, TOOL_MANIFEST_NAME);
-  if (!existsSync(manifestPath)) return { requires: [], owns: [] };
+  if (!existsSync(manifestPath)) return { requires: [], owns: [], links: [] };
   const manifest: unknown = JSON.parse(readFileSync(manifestPath, "utf-8"));
   return {
-    requires: readStringList(manifest, "requires", manifestPath).map((path) => resolvePathWithHome(path, toolDir)),
+    requires: readStringList(manifest, "requires", manifestPath).map((path) => resolveToolPath(path, toolDir)),
     owns: readStringList(manifest, "owns", manifestPath),
+    links: readLinks(manifest, manifestPath),
   };
 }
 

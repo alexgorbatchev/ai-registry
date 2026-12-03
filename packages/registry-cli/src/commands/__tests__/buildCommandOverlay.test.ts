@@ -217,7 +217,7 @@ describe("buildCommand with overlay", () => {
     const renderedToolHook = {
       hooks: [{ type: "command", command: `tool-hook ${join(toolDir, "harnesses", "claude-code")}` }],
     };
-    expect(liveSettings.hooks.PreToolUse).toEqual([...publicSettings.hooks.PreToolUse, renderedToolHook]);
+    expect(liveSettings.hooks.PreToolUse).toEqual([...(publicSettings.hooks.PreToolUse ?? []), renderedToolHook]);
     expect(liveSettings.hooks.Stop).toEqual(publicSettings.hooks.Stop);
     expect(messages).toContain(`🧰 Using tool overlay: ${toolDir}`);
     expect(await Bun.file(join(repoRoot, "harnesses", "claude-code", "settings.json")).json()).toEqual(publicSettings);

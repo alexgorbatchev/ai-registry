@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { applySettingsChanges } from "../applySettingsChanges";
+import { parseSettingsText } from "../parseSettingsText";
 
 describe("applySettingsChanges", () => {
   it("edits JSONC in place and keeps comments", () => {
@@ -91,5 +92,39 @@ describe("applySettingsChanges", () => {
       memory = true
       "
     `);
+  });
+
+  it("keeps nested TOML table arrays with their entry when the entries reorder", () => {
+    const text = [
+      "# shared defaults",
+      'model = "gpt-5"',
+      "",
+      "[[hooks.PreToolUse]]",
+      'matcher = "^Bash$"',
+      "",
+      "[[hooks.PreToolUse.hooks]]",
+      'command = "guard"',
+      "",
+      "[[hooks.PreToolUse]]",
+      'matcher = "ask"',
+      "",
+      "[[hooks.PreToolUse.hooks]]",
+      'command = "pages"',
+      "",
+    ].join("\n");
+    const reordered = [
+      { matcher: "ask", hooks: [{ command: "pages" }] },
+      { matcher: "^Bash$", hooks: [{ command: "guard" }] },
+      { matcher: "^Bash$", hooks: [{ command: "heredoc" }] },
+    ];
+
+    const nextText = applySettingsChanges(
+      text,
+      [{ keyPath: ["hooks", "PreToolUse"], value: reordered }],
+      "config.toml",
+    );
+
+    expect(parseSettingsText(nextText, "config.toml")).toEqual({ model: "gpt-5", hooks: { PreToolUse: reordered } });
+    expect(nextText.startsWith('# shared defaults\nmodel = "gpt-5"\n')).toBe(true);
   });
 });

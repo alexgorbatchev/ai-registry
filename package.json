@@ -15,7 +15,9 @@
     "@types/ignore-walk": "^4.0.3",
     "globby": "^16.2.0",
     "ignore-walk": "^8.0.0",
-    "shell-quote": "^1.8.3"
+    "shell-quote": "^1.8.3",
+    "tree-sitter-bash": "0.25.1",
+    "web-tree-sitter": "0.25.10"
   },
   "devDependencies": {
     "@alexgorbatchev/registry-cli": "workspace:*",

@@ -1,0 +1,8 @@
+# The approval prompt guard. Untrusted hooks do not run: approve it once per machine with /hooks.
+[[hooks.PreToolUse]]
+matcher = "^Bash$"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'bun "$HOME/.claude/hooks/guardApprovalPrompts.ts" codex'
+timeout = 10

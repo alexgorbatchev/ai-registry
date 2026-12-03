@@ -36,6 +36,14 @@ describe("Codex forced rm", () => {
     ["bash -lc 'rm -f x'", "rm -f x"],
     ['echo "$(rm -f x)"', "rm -f x"],
     ["/bin/rm -f x", "/bin/rm -f x"],
+    ["rm -r -f '/tmp/run dir'", "rm -r -f /tmp/run dir"],
+    ["rm -r x; rm -f y", "rm -f y"],
+    ["rm x && rm -f y", "rm -f y"],
+    ["rm -f x 2>/dev/null || true", "rm -f x"],
+    ["if [ -d x ]; then rm -rf x; fi", "rm -rf x"],
+    ["for f in a b; do rm -f $f.log; done", "rm -f"],
+    ["clean() { rm -f x; }; clean", "rm -f x"],
+    ["(cd dist && rm -rf assets)", "rm -rf assets"],
   ])("blocks %s", (command, words) => {
     expect(findCodexPrompt(parser, command)).toBe(codexMessage(words));
   });
@@ -69,9 +77,15 @@ describe("Claude Code removal and parse checks", () => {
     );
   });
 
-  test("blocks an rm target taken from command output", () => {
-    expect(findClaudePrompt(parser, 'sudo rm -rf -- "$(cat .tmp/dir)"', EMPTY_ENVIRONMENT)).toBe(
-      'Claude Code stops rm for approval when a target comes from command output (`"$(cat .tmp/dir)"`). Resolve the ' +
+  test.each([
+    ['sudo rm -rf -- "$(cat .tmp/dir)"', '"$(cat .tmp/dir)"'],
+    ['rm -rf "$(dirname $ISO)"', '"$(dirname $ISO)"'],
+    ['rm -r -f "$(cat .tmp/dir)"', '"$(cat .tmp/dir)"'],
+    ["rm -f $(cat list.txt)", "$(cat list.txt)"],
+    ["rm notes.txt $(ls *.tmp)", "$(ls *.tmp)"],
+  ])("blocks %s, whose target comes from command output", (command, target) => {
+    expect(findClaudePrompt(parser, command, EMPTY_ENVIRONMENT)).toBe(
+      `Claude Code stops rm for approval when a target comes from command output (\`${target}\`). Resolve the ` +
         "paths first, then run rm with them written literally.",
     );
   });
@@ -79,8 +93,18 @@ describe("Claude Code removal and parse checks", () => {
   test.each([
     ["C=/tmp/x; rm -f $C/*.png", "$C/*.png", '"${C:?}"/*.png', "C"],
     ["rm -f ${OUT}/a-*", "${OUT}/a-*", '"${OUT:?}"/a-*', "OUT"],
-    ['rm -f "$D"/*.json', '"$D"/*.json', '""${D:?}""/*.json', "D"],
+    ['rm -f "$D"/*.json', '"$D"/*.json', '"${D:?}"/*.json', "D"],
+    ['rm -f "$D/out"*.png', '"$D/out"*.png', '"${D:?}/out"*.png', "D"],
+    ['rm -f "${D}/keep" "${D}"/*.json', '"${D}"/*.json', '"${D:?}"/*.json', "D"],
     ["env X=1 rm -- $S/*", "$S/*", '"${S:?}"/*', "S"],
+    ["rm $C/*.png", "$C/*.png", '"${C:?}"/*.png', "C"],
+    ["rm -f $C/*.png 2>/dev/null", "$C/*.png", '"${C:?}"/*.png', "C"],
+    ["rm -f notes.txt $C/keep.txt $C/*.png", "$C/*.png", '"${C:?}"/*.png', "C"],
+    ["rm -f a.txt; rm -f $C/*", "$C/*", '"${C:?}"/*', "C"],
+    ["for d in a b; do rm -f $C/$d/*.png; done", "$C/$d/*.png", '"${C:?}"/$d/*.png', "C"],
+    ["clean() { rm $C/*.log; }; clean", "$C/*.log", '"${C:?}"/*.log', "C"],
+    ["for f in a b; do rm -f $C/*.png; done", "$C/*.png", '"${C:?}"/*.png', "C"],
+    ["rm $C/*.png 2>/dev/null", "$C/*.png", '"${C:?}"/*.png', "C"],
   ])("blocks %s", (command, target, guarded, name) => {
     expect(findClaudePrompt(parser, command, EMPTY_ENVIRONMENT)).toBe(
       "Claude Code stops rm for approval when a globbed target starts with a variable that may be empty " +
@@ -100,6 +124,8 @@ describe("Claude Code removal and parse checks", () => {
     'rm -f "${C:?}"/*.png',
     "rm -rf $S",
     "rm -rf $S/build",
+    'rm -f "$V"',
+    "rm notes.txt 2>/dev/null",
     'rm -f "$C/*.png"',
     "rm -f .tmp/*.png",
     "echo '${(f)x}'",

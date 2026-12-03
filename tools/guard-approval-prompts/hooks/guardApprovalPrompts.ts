@@ -34,10 +34,15 @@ function* commandNodes(node: Node): Generator<Node> {
   for (const child of namedChildren(node)) yield* commandNodes(child);
 }
 
-function parseScript(parser: Parser, script: string): Node | undefined {
+// Trees live in wasm memory until deleted, so each one is freed once read.
+function readTree<T>(parser: Parser, script: string, read: (root: Node) => T | undefined): T | undefined {
   const tree = parser.parse(script);
-  if (tree === null || tree.rootNode.hasError) return undefined;
-  return tree.rootNode;
+  if (tree === null) return undefined;
+  try {
+    return read(tree.rootNode);
+  } finally {
+    tree.delete();
+  }
 }
 
 // Codex reads only words whose source spelling is their runtime value, and omits the rest.
@@ -88,14 +93,15 @@ function hasForceOption(args: string[]): boolean {
 }
 
 function codexScriptMatch(parser: Parser, script: string, depth: number): string[] | undefined {
-  const root = parseScript(parser, script);
-  if (root === undefined) return undefined;
-  for (const command of commandNodes(root)) {
-    const words = codexLiteralCommand(command);
-    const match = words === undefined ? undefined : codexCommandMatch(parser, words, depth);
-    if (match !== undefined) return match;
-  }
-  return undefined;
+  return readTree(parser, script, (root) => {
+    if (root.hasError) return undefined;
+    for (const command of commandNodes(root)) {
+      const words = codexLiteralCommand(command);
+      const match = words === undefined ? undefined : codexCommandMatch(parser, words, depth);
+      if (match !== undefined) return match;
+    }
+    return undefined;
+  });
 }
 
 // Mirrors Codex's dangerous-command check: a forced rm, also behind sudo, env, a trap
@@ -143,8 +149,31 @@ export function findCodexPrompt(parser: Parser, command: string): string | undef
   );
 }
 
+// One shell word. tree-sitter-bash splits some words into adjacent arguments, such as
+// `$C/$d/*.png` into `$C/` and `$d/*.png`, so arguments with no space between them are joined.
+interface ITarget {
+  parts: Node[];
+  text: string;
+}
+
+function joinAdjacent(nodes: Node[]): ITarget[] {
+  const targets: ITarget[] = [];
+  let previous: Node | undefined;
+  for (const node of nodes) {
+    const current = targets.at(-1);
+    if (current !== undefined && previous !== undefined && node.startIndex === previous.endIndex) {
+      current.parts.push(node);
+      current.text += node.text;
+    } else {
+      targets.push({ parts: [node], text: node.text });
+    }
+    previous = node;
+  }
+  return targets;
+}
+
 // The rm targets of a simple command, after Claude-style wrappers and option words.
-function rmTargets(command: Node): Node[] {
+function rmTargets(command: Node): ITarget[] {
   const parts = namedChildren(command).filter(
     (child) => child.type !== "variable_assignment" && !child.type.endsWith("redirect"),
   );
@@ -154,36 +183,33 @@ function rmTargets(command: Node): Node[] {
     while (/^-|^[A-Za-z_][A-Za-z0-9_]*=/.test(parts[index]?.text ?? "")) index += 1;
   }
   if (basename(parts[index]?.text ?? "") !== "rm") return [];
-  const targets: Node[] = [];
+  const targets: ITarget[] = [];
   let hasOptionsEnded = false;
-  for (const part of parts.slice(index + 1)) {
-    if (!hasOptionsEnded && part.type === "word" && part.text === "--") {
+  for (const word of joinAdjacent(parts.slice(index + 1))) {
+    if (!hasOptionsEnded && word.text === "--") {
       hasOptionsEnded = true;
-    } else if (hasOptionsEnded || !(part.type === "word" && part.text.startsWith("-"))) {
-      targets.push(part);
+    } else if (hasOptionsEnded || !(word.parts[0]?.type === "word" && word.text.startsWith("-"))) {
+      targets.push(word);
     }
   }
   return targets;
 }
 
-function leadingExpansion(target: Node): Node | undefined {
-  const first = target.type === "concatenation" || target.type === "string" ? namedChildren(target)[0] : target;
+function leadingExpansion(node: Node | undefined): Node | undefined {
+  const first = node?.type === "concatenation" || node?.type === "string" ? namedChildren(node)[0] : node;
   if (first === undefined) return undefined;
   if (first.type === "string") return leadingExpansion(first);
   return ["simple_expansion", "expansion", "command_substitution"].includes(first.type) ? first : undefined;
 }
 
 // Unquoted glob characters: quoted text does not glob.
-function hasGlob(target: Node): boolean {
-  if (target.type === "word") return GLOB.test(target.text);
-  return (
-    target.type === "concatenation" &&
-    namedChildren(target).some((part) => part.type === "word" && GLOB.test(part.text))
-  );
+function hasGlob(node: Node): boolean {
+  if (node.type === "word") return GLOB.test(node.text);
+  return node.type === "concatenation" && namedChildren(node).some(hasGlob);
 }
 
-function findClaudeRmPrompt(target: Node, environment: Environment): string | undefined {
-  const expansion = leadingExpansion(target);
+function findClaudeRmPrompt(target: ITarget, environment: Environment): string | undefined {
+  const expansion = leadingExpansion(target.parts[0]);
   if (expansion === undefined) return undefined;
   if (expansion.type === "command_substitution") {
     return (
@@ -192,12 +218,14 @@ function findClaudeRmPrompt(target: Node, environment: Environment): string | un
     );
   }
   const name = EXPANSION_NAME.exec(expansion.text)?.[1];
-  if (GUARDED_EXPANSION.test(expansion.text) || !hasGlob(target)) return undefined;
+  if (GUARDED_EXPANSION.test(expansion.text) || !target.parts.some(hasGlob)) return undefined;
   if (name !== undefined && environment[name]) return undefined;
+  // A variable already inside double quotes needs no quotes of its own.
+  const guard = target.text.startsWith('"') ? `\${${name}:?}` : `"\${${name}:?}"`;
   const fix =
     name === undefined
       ? "Use a literal path."
-      : `Write it as \`${target.text.replace(expansion.text, `"\${${name}:?}"`)}\`, which stops the shell when ` +
+      : `Write it as \`${target.text.replace(expansion.text, guard)}\`, which stops the shell when ` +
         `$${name} is empty, or use a literal path.`;
   return (
     "Claude Code stops rm for approval when a globbed target starts with a variable that may be empty " +
@@ -207,23 +235,23 @@ function findClaudeRmPrompt(target: Node, environment: Environment): string | un
 
 /** Why Claude Code would stop this command for approval, if it would. */
 export function findClaudePrompt(parser: Parser, command: string, environment: Environment): string | undefined {
-  const tree = parser.parse(command);
-  if (tree === null) return undefined;
-  if (tree.rootNode.hasError) {
-    if (!ZSH_PARAMETER_FLAGS.test(command)) return undefined;
-    return (
-      "Claude Code cannot parse zsh parameter flags such as `${(f)...}` and stops the command for approval. " +
-      "Write it in syntax bash also reads: loop over lines with `while IFS= read -r line; do ...; done`, or put the " +
-      "logic in a script file and run that."
-    );
-  }
-  for (const node of commandNodes(tree.rootNode)) {
-    for (const target of rmTargets(node)) {
-      const prompt = findClaudeRmPrompt(target, environment);
-      if (prompt !== undefined) return prompt;
+  return readTree(parser, command, (root) => {
+    if (root.hasError) {
+      if (!ZSH_PARAMETER_FLAGS.test(command)) return undefined;
+      return (
+        "Claude Code cannot parse zsh parameter flags such as `${(f)...}` and stops the command for approval. " +
+        "Write it in syntax bash also reads: loop over lines with `while IFS= read -r line; do ...; done`, or put " +
+        "the logic in a script file and run that."
+      );
     }
-  }
-  return undefined;
+    for (const node of commandNodes(root)) {
+      for (const target of rmTargets(node)) {
+        const prompt = findClaudeRmPrompt(target, environment);
+        if (prompt !== undefined) return prompt;
+      }
+    }
+    return undefined;
+  });
 }
 
 export function isHarness(value: string | undefined): value is Harness {

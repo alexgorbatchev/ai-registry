@@ -54,6 +54,7 @@ Before changing the corresponding area, read:
 ### Commands and validation
 
 - `just setup` installs dependencies and Git hooks.
+- Paired evaluations of agent instructions use the user-invoked [prompt-eval](skills/user/prompt-eval/SKILL.md) skill. The [reply-eval protocol](docs/internal/references/reply-eval/PROTOCOL.md) documents `just reply-eval` and the archived comparisons.
 - After changing skills, commands, the shared system prompt, harness files, or `skills-lock.json`, run `just build` to typecheck and regenerate outputs. It is safe to use for linked-worktree verification, including a worktree seeded with another checkout's ignored files: output rendered for another checkout root is replaced, never written back. For changed skills, first run `bun skills/agent/skill-writer/scripts/quick-validate.ts <changed-skill-dir> [...more]`.
 - For bootstrap changes, run `just bootstrap-smoke` against its isolated fake home.
 - Deploy changes that affect installed registry outputs or how they are applied as part of delivery. After validation and integration, run `just bootstrap -y` from the primary checkout and verify the affected harness homes or installed wrappers before closing the task. Honor explicit deployment limits or deferrals. Bootstrap refuses linked worktrees.

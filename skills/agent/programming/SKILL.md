@@ -4,7 +4,7 @@ description: Use when designing, implementing, debugging, refactoring, testing, 
 author: alexgorbatchev
 metadata:
   created_on: 2026-10-15 16:55
-  last_modified: 2026-12-02 11:17
+  last_modified: 2026-12-03 09:35
   status: current
 ---
 
@@ -35,8 +35,9 @@ Inspect existing dependencies and maintained libraries within the task's require
 - [Rust conventions](references/rust/conventions.md): Rust projects, toolchain/layout, 5 GB storage policy, safety/concurrency, verification, and crate/binary releases.
 - [TypeScript conventions](references/typescript/conventions.md): TypeScript/TSX, prohibited patterns, file naming/ownership, module structure, and TypeScript 7 coexistence/LSP.
 - [Bun runtime](references/bun/runtime.md): Bun projects, native APIs (bundling, SQLite, S3/R2, Redis/Valkey, tar/gzip archives, crypto/utilities), 5 GB build storage, and Oxlint/Oxfmt/`ts-unused` setup.
+- [Android (Kotlin/Compose) conventions](references/android/conventions.md): Kotlin/Compose projects, pinned Gradle/AGP/SDK toolchain, Kover 90% coverage, Roborazzi visual testing, R8 release config, and OIDC sign-in.
 - [Tailwind v4 and Bun integration](references/bun-tailwind/integration.md): Tailwind v4 setup, theme tokens, `@source` scanning, and Bun plugin wiring (apply Bun-specific wiring only in Bun projects).
-- Justfiles or development tasks: read [task automation](references/cli/best-practices.md#task-automation-justfile), [modular justfiles](references/just/modular-justfiles.md), and the matching template: [Go](references/go/justfile.md), [Python](references/python/justfile.md), [Rust](references/rust/justfile.md), or [Bun](references/bun/justfile.md).
+- Justfiles or development tasks: read [task automation](references/cli/best-practices.md#task-automation-justfile), [modular justfiles](references/just/modular-justfiles.md), and the matching template: [Go](references/go/justfile.md), [Python](references/python/justfile.md), [Rust](references/rust/justfile.md), [Bun](references/bun/justfile.md), or [Android](references/android/justfile.md).
 - CLI applications: read [CLI best practices](references/cli/best-practices.md) (includes Python `typer`/`click` and Rust `clap` rules) plus [Go CLI](references/go/cli.md) or [TypeScript CLI](references/typescript/cli.md) when applicable.
 
 ## Topic references
@@ -51,6 +52,7 @@ Read each reference before working in its domain:
 - [Rust disk usage](references/rust/disk-usage.md): Rust builds, tests, `cargo-llvm-cov` coverage, profile changes, or 5 GB artifact cleanup.
 - [GPUI development](references/rust/gpui.md): GPUI apps, rendering traps, input/focus, headless screenshots, profiling, or Linux CI smoke tests.
 - [GPUI on Android](references/rust/gpui-android.md): GPUI apps on Android (read alongside [GPUI development](references/rust/gpui.md)).
+- [Android encrypted updates](references/android/encrypted-updates.md): self-hosted AES-256-GCM GitHub Releases APK updates, wire format, bootstrap provisioning, and drop-in Kotlin templates.
 - [TypeScript testing](references/typescript/testing.md): TypeScript unit/integration tests and fixture rules.
 - [React development and testing](references/typescript/react-development.md): React components, styling ownership, test IDs, and React testing.
 - [Storybook](references/typescript/storybook.md): Storybook setup, story file contracts, browser `play` tests, and `act(...)`/warning debugging.

@@ -26,6 +26,12 @@ Read these references when the task reaches their domain:
 - Keep `unsafe` small and encapsulated behind a safe interface, with use-site safety justifications and `# Safety` sections on public unsafe APIs. Never use unchecked indexing, `transmute`, manual `Send`/`Sync`, or raw-pointer lifetime tricks as routine optimizations.
 - Give every spawned thread or task an owner, shutdown path, and failure-observation policy; enforce timeouts, cancellation, and bounded concurrency at external boundaries. With Tokio `spawn_blocking`, a started blocking task cannot be aborted—bound its concurrency and design cooperative termination when needed.
 
+## Screenshot evidence
+
+- Render reproducible GPUI views with [gpui-screenshots](gpui.md#testing-screenshots-and-profiling). Use the `agent-snip` CLI for live desktop capture and for comparing, measuring, cropping, or annotating PNG evidence from any Rust project. Compare matching captures with `agent-snip image diff` and open the original images for acceptance.
+- Use the native capture path when the evidence depends on browser or terminal state, mobile device behavior, or OS surfaces outside the app window. Pass those PNGs to `agent-snip` for inspection. Keep interaction drivers and behavioral tests that exercise those surfaces.
+- Replace evidence-only capture or PNG-processing scripts once the shared tools cover their callers and output requirements. Add `gpui-screenshots` only to GPUI projects. Keep evidence tooling out of production builds and nonvisual jobs unless an existing product command or job needs it.
+
 ## Verification and releases
 
 - Select affected packages, consumers, and features under [testing and coverage](../testing-and-coverage.md), including measured test durations.

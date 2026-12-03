@@ -4,7 +4,7 @@ description: Use when creating, reviewing, or modifying skills, commands, the sh
 author: alexgorbatchev
 metadata:
   created_on: 2026-04-17 21:08
-  last_modified: 2026-12-01 11:01
+  last_modified: 2026-12-03 10:46
   status: current
 ---
 
@@ -73,4 +73,4 @@ Before changing asset placement, generation, state synchronization/bootstrap, or
   2. Run its setup, leaving shell startup files to its dotfiles recipe.
   3. Run `just build` and confirm `git status` changes only `tools/<name>/`.
   4. Find everything setup wrote outside harness settings by inode ctime across `$HOME` and `output_dir` (including backups beside linked settings files); inspect hook scripts before declaring ready, delete redundant backups, and move installed skills/commands into the overlay.
-  5. Commit `tools/<name>/` (settings sync never commits created files).
+  5. Describe the tool in `tools/<name>/AGENTS.md` (conventions in `tools/AGENTS.md`), then commit `tools/<name>/` (settings sync never commits created files).

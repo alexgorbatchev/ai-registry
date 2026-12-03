@@ -103,6 +103,7 @@ Try a third-party tool's configuration, or add an integration for one tool or se
 
 ```text
 tools/example-tool/
+├── AGENTS.md                       # what the tool does, its parts, tests and caveats; not shipped
 ├── skills/agent/example-tool/SKILL.md
 ├── commands/example.md
 ├── tool.json                       # optional: {"requires": ["~/.example-tool/bin/tool"], "owns": [".example-tool/"]}
@@ -120,7 +121,7 @@ A tool can also link files into folders another program owns, which bootstrap ap
 
 Tool overlays are public. Settings sync writes the home directory back as `<%- env('HOME') %>`, and other machine paths need template tokens; keep private details in a private overlay.
 
-The [REA overlay](tools/rea/README.md) shares its installation across projects and supplies a harness-specific `use-rea` skill. Its MCP server is opt-in, so ordinary agent sessions do not start it. The [Agent Pages guard](tools/agent-pages/README.md) ships a hook script with its declarations for three harnesses, the [heredoc](tools/guard-heredoc/README.md) and [Git hook bypass](tools/guard-git-bypass/README.md) guards block those commands in Claude Code and Codex Bash calls, and [T3 Code Antigravity links](tools/t3code-antigravity/README.md) gives T3-hosted Antigravity sessions the global rule, MCP servers and hooks. The [Aerospace sidebar overlay](tools/.aerospace-sidebar/README.md) is disabled.
+Each tool documents itself in its own `AGENTS.md`, and [tools/AGENTS.md](tools/AGENTS.md) describes the directory as a whole, including its naming conventions. The [REA overlay](tools/rea/AGENTS.md) shares its installation across projects and supplies a harness-specific `use-rea` skill. Its MCP server is opt-in, so ordinary agent sessions do not start it. The [Agent Pages guard](tools/agent-pages/AGENTS.md) ships a hook script with its declarations for three harnesses, the [heredoc](tools/guard-heredoc/AGENTS.md) and [Git hook bypass](tools/guard-git-bypass/AGENTS.md) guards block those commands in Claude Code and Codex Bash calls, and [T3 Code Antigravity links](tools/t3code-antigravity/AGENTS.md) gives T3-hosted Antigravity sessions the global rule, MCP servers and hooks. The [Claude Code status line](tools/claudecode-statusline/AGENTS.md) and [rust-anything](tools/rust-anything/AGENTS.md) overlays apply only where their tools are installed. A leading dot disables a tool: the [Aerospace sidebar](tools/.aerospace-sidebar/AGENTS.md), [Orca](tools/.orca/AGENTS.md) and [Omnigraph memory](tools/.omnigraph/AGENTS.md) overlays are disabled.
 
 A tool with tests keeps a `justfile` in its directory; root `just test`, `just check`, `just coverage`, `just fmt` and `just fix` run each tool's recipe of the same name through `just tools <recipe>`.
 
@@ -130,7 +131,7 @@ A tool with tests keeps a `justfile` in its directory; root `just test`, `just c
 2. Run the tool's setup and let it connect to the harnesses. Leave out edits to shell startup files such as `~/.zshrc`; put those in the tool's dotfiles recipe.
 3. Run `just build`. Settings sync moves the entries the tool wrote into `tools/<name>/harnesses/`. Check that `git status` shows changes only under `tools/<name>/`.
 4. Review what the setup wrote outside harness settings: list files whose inode change time falls in the setup window, for example `find ~ -newerct '<start>' ! -newerct '<end>'`, including the registry's `.output/`, where backups written beside linked settings files land. Read the scripts the new hooks run, delete redundant backups, and add any skills or commands the tool installed to the overlay.
-5. Commit `tools/<name>/`. Files the sync created are new and are not committed automatically.
+5. Describe the tool in `tools/<name>/AGENTS.md`, then commit `tools/<name>/`. Files the sync created are new and are not committed automatically.
 
 On another machine, install the tool, preferably through its dotfiles recipe so its own installer runs too; the overlay applies once the required file exists. A tool's own later changes to its entries sync into its overlay and reach every machine; removing its entries inside the tool removes them everywhere, while uninstalling it on one machine only skips the overlay there. Delete `tools/<name>/` to remove the tool from the registry.
 

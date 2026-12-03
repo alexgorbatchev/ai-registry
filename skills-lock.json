@@ -89,6 +89,14 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "sharp-search": {
+      "commit": "3e005a06dfac6fea2767fbfc8cae659e478fbd4d",
+      "computedHash": "7af8d1eae3e03456c178a1b58c9e53e888ed6989226e8984d5240a5bb4e92b17",
+      "installMode": "copy",
+      "skillPath": "skills/sharp-search/SKILL.md",
+      "source": "alexgorbatchev/sharp-search-cli",
+      "sourceType": "github"
+    },
     "thermo-nuclear-code-quality-review": {
       "computedHash": "",
       "ref": "main",

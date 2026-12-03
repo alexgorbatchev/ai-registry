@@ -1,7 +1,6 @@
-# Development recipes for the command guards. Formatting, lint and the test supervisor reuse the registry-cli
-# package's installed tools and settings; root `just typecheck` covers the scripts' types. Root recipes reach
-# these through `just tools <recipe>`, so deleting this directory removes them too. The heredoc guard is an
-# inline shell command with no script to measure, so coverage gates only the scripts in `hooks/`.
+# Development recipes for the Git hook bypass guard. Formatting, lint and the test supervisor reuse the registry-cli
+# package's installed tools and settings; root `just typecheck` covers the script's types. Root recipes reach
+# these through `just tools <recipe>`, so deleting this directory removes them too.
 tools := "../../packages/registry-cli/node_modules/.bin"
 settings := "../../packages/registry-cli"
 sources := "hooks __tests__"
@@ -23,7 +22,7 @@ fix:
     {{ tools }}/oxlint -c {{ settings }}/.oxlintrc.json --fix {{ sources }}
     {{ tools }}/oxfmt -c {{ settings }}/.oxfmtrc.json {{ sources }}
 
-# Run the guards' tests; the heredoc guard runs under every available shell
+# Run the guard's tests
 test:
     bash ../../packages/registry-cli/src/bin/run-tests.sh bun test
 

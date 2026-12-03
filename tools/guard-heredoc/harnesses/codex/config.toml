@@ -1,13 +1,5 @@
-# Command guards. Untrusted hooks do not run: approve each once per machine with /hooks.
-# The Git hook bypass guard.
-[[hooks.PreToolUse]]
-matcher = "^Bash$"
-
-[[hooks.PreToolUse.hooks]]
-type = "command"
-command = 'bun "$HOME/.claude/hooks/guardGitBypass.ts"'
-
 # The heredoc guard: one grep over the hook payload, no interpreter.
+# Untrusted hooks do not run: approve it once per machine with /hooks.
 [[hooks.PreToolUse]]
 matcher = "^Bash$"
 

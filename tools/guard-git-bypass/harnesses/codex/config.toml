@@ -1,0 +1,7 @@
+# The Git hook bypass guard. Untrusted hooks do not run: approve it once per machine with /hooks.
+[[hooks.PreToolUse]]
+matcher = "^Bash$"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'bun "$HOME/.claude/hooks/guardGitBypass.ts"'

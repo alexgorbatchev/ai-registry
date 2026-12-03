@@ -15,7 +15,7 @@ Edit Codex harness sources under `<%- repo_root %>/harnesses/codex/`, then run `
   ```bash
   codex execpolicy check --pretty --rules harnesses/codex/rules/default.rules -- <command...>
   ```
-- Prefix rules do not catch flags later in a command, config overrides, or shell wrappers; those rely on the `guardGitBypass.ts` hook, which the `tools/command-guards/` overlay ships and layers into `config.toml`.
+- Prefix rules do not catch flags later in a command, config overrides, or shell wrappers; those rely on the `guardGitBypass.ts` hook, which the `tools/guard-git-bypass/` overlay ships and layers into `config.toml`.
 - Codex runs hooks registered in `config.toml` only after each hook is approved once per machine with `/hooks`, and again after any edit.
 - Keep project-local `.codex/config.toml` and `.codex/rules/` in target repositories unless this registry itself needs them; add `requirements.toml` only for enforced policy boundaries.
 

@@ -8,6 +8,7 @@ service_tier = "default"
 model_auto_compact_token_limit = 150000
 model_auto_compact_token_limit_scope = "total"
 shell_environment_policy.inherit = "core"
+hooks.PreToolUse = [ { matcher = "^(.*_)?request_user_input(_async)?$" } ]
 
 [desktop]
 external-agent-import-sync-enabled = false

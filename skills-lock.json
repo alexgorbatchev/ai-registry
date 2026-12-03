@@ -1,91 +1,99 @@
 {
-  "version": 2,
   "skills": {
     "agent-auth": {
-      "source": "alexgorbatchev/agent-auth-cli",
       "commit": "7f05dac26336fe7a52ac6271b2344ac2ac2187f9",
-      "sourceType": "github",
-      "skillPath": "skills/agent-auth/SKILL.md",
       "computedHash": "79a5257365c64bad09465e7c94d9809a5251e638da6542bef88e89e4eac9d7c8",
-      "installMode": "copy"
+      "installMode": "copy",
+      "skillPath": "skills/agent-auth/SKILL.md",
+      "source": "alexgorbatchev/agent-auth-cli",
+      "sourceType": "github"
     },
     "archify": {
-      "source": "alexgorbatchev/archify",
-      "ref": "ad5d421bdfd25f5375b2f93b89e9a40753dd4e4e",
       "commit": "ad5d421bdfd25f5375b2f93b89e9a40753dd4e4e",
-      "sourceType": "github",
-      "skillPath": "archify/SKILL.md",
       "computedHash": "d6b7eff598839262127824ce7fc6a5c9315a4e3d3e0c34719408f99583e99fe9",
-      "installMode": "copy"
+      "installMode": "copy",
+      "ref": "ad5d421bdfd25f5375b2f93b89e9a40753dd4e4e",
+      "skillPath": "archify/SKILL.md",
+      "source": "alexgorbatchev/archify",
+      "sourceType": "github"
     },
     "diagnosing-bugs": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/engineering/diagnosing-bugs/SKILL.md",
-      "computedHash": ""
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "diagram-design": {
+      "commit": "8a6398c954b61fd98e0a7cfbd4f384ec10e1b7d6",
+      "computedHash": "45fd5074301f4caaf500049f00da7e6e5fa7cdacda106e823ada264b7c44f3a5",
+      "installMode": "copy",
+      "skillPath": "skills/diagram-design/SKILL.md",
+      "source": "cathrynlavery/diagram-design",
+      "sourceType": "github"
     },
     "domain-modeling": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/engineering/domain-modeling/SKILL.md",
-      "computedHash": ""
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     },
     "grilling": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/productivity/grilling/SKILL.md",
-      "computedHash": ""
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     },
     "hunk-review": {
-      "source": "modem-dev/hunk",
+      "computedHash": "",
       "ref": "v0.22.0",
-      "sourceType": "github",
       "skillPath": "packages/hunk/skills/hunk-review/SKILL.md",
-      "computedHash": ""
+      "source": "modem-dev/hunk",
+      "sourceType": "github"
     },
     "issue-tracker": {
-      "source": "alexgorbatchev/issue-tracker-cli",
-      "sourceType": "github",
-      "skillPath": "skills/issue-tracker/SKILL.md",
       "commit": "066386b9c1c6f4804795e0f914d177c23efee697",
       "computedHash": "b220c8986404ba9033ce608a40d0c60e7a6cb88074238c76821a1d3ccbec03ea",
-      "installMode": "copy"
+      "installMode": "copy",
+      "skillPath": "skills/issue-tracker/SKILL.md",
+      "source": "alexgorbatchev/issue-tracker-cli",
+      "sourceType": "github"
     },
     "reverse-engineer-anything": {
-      "source": "morluto/rea",
-      "ref": "rea-agents-6.10.1",
       "commit": "8bb01b514ac766c0c3ecc8f362bd38186eaec9c2",
-      "sourceType": "github",
-      "skillPath": ".agents/skills/reverse-engineer-anything/SKILL.md",
       "computedHash": "4de4afff51f97b62611a10f0c2c6dd9376774c8310f04fbd15e534c4a164762e",
-      "installMode": "copy"
+      "installMode": "copy",
+      "ref": "rea-agents-6.10.1",
+      "skillPath": ".agents/skills/reverse-engineer-anything/SKILL.md",
+      "source": "morluto/rea",
+      "sourceType": "github"
     },
     "rust-anything": {
-      "source": "erkamyaman/rust-anything",
       "commit": "7f35f4d73e1fd9cbfd1260224192feae5f8152f4",
-      "sourceType": "github",
-      "skillPath": "skills/rust-anything/SKILL.md",
       "computedHash": "de9a9f51961cf5527cea175b439287785700a6638b8c1320f274acee100ac4ab",
-      "installMode": "copy"
+      "installMode": "copy",
+      "skillPath": "skills/rust-anything/SKILL.md",
+      "source": "erkamyaman/rust-anything",
+      "sourceType": "github"
     },
     "setup-matt-pocock-skills": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/engineering/setup-matt-pocock-skills/SKILL.md",
-      "computedHash": ""
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     },
     "thermo-nuclear-code-quality-review": {
-      "source": "cursor/plugins",
+      "computedHash": "",
       "ref": "main",
-      "sourceType": "github",
       "skillPath": "cursor-team-kit/skills/thermo-nuclear-code-quality-review/SKILL.md",
-      "computedHash": ""
+      "source": "cursor/plugins",
+      "sourceType": "github"
     },
     "triage": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/engineering/triage/SKILL.md",
-      "computedHash": ""
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

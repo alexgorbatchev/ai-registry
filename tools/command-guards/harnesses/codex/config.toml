@@ -1,0 +1,17 @@
+# Command guards. Untrusted hooks do not run: approve each once per machine with /hooks.
+# The Git hook bypass guard.
+[[hooks.PreToolUse]]
+matcher = "^Bash$"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'bun "$HOME/.claude/hooks/guardGitBypass.ts"'
+
+# The heredoc guard: one grep over the hook payload, no interpreter.
+[[hooks.PreToolUse]]
+matcher = "^Bash$"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = '''LC_ALL=C grep -qE '[^<]<<-? ?[A-Za-z_\"'"'"'].*[^\]\\n' || exit 0; printf '%s\n' 'Blocked: heredocs are disabled. Write the content to a file with apply_patch, then pass its path, for example git commit -F <file>, gh pr create --body-file <file>, or python3 <file>. Short commit messages can use repeated -m flags.' >&2; exit 2'''
+timeout = 5

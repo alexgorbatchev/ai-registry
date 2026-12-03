@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { findViolation, runPreToolUse } from "../guardGitBypass";
+import { findViolation, runPreToolUse } from "../hooks/guardGitBypass";
 
 const BLOCKED = [
   "git commit --no-verify -m skip",
@@ -105,7 +105,7 @@ test("rejects input without a command", () => {
 });
 
 test("blocks through the process contract and fails closed on invalid input", async () => {
-  const script = join(import.meta.dir, "../guardGitBypass.ts");
+  const script = join(import.meta.dir, "../hooks/guardGitBypass.ts");
   const run = async (stdin: string) => {
     const process = Bun.spawn(["bun", script], { stdin: new Blob([stdin]), stdout: "pipe", stderr: "pipe" });
     const [output, exitCode] = await Promise.all([new Response(process.stdout).text(), process.exited]);

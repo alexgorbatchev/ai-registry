@@ -120,7 +120,7 @@ A tool can also link files into folders another program owns, which bootstrap ap
 
 Tool overlays are public. Settings sync writes the home directory back as `<%- env('HOME') %>`, and other machine paths need template tokens; keep private details in a private overlay.
 
-The [REA overlay](tools/rea/README.md) shares its installation across projects and supplies a harness-specific `use-rea` skill. Its MCP server is opt-in, so ordinary agent sessions do not start it. The [Agent Pages guard](tools/agent-pages/README.md) ships a hook script with its declarations for three harnesses, and [T3 Code Antigravity links](tools/t3code-antigravity/README.md) gives T3-hosted Antigravity sessions the global rule, MCP servers and hooks. The [Aerospace sidebar overlay](tools/.aerospace-sidebar/README.md) is disabled.
+The [REA overlay](tools/rea/README.md) shares its installation across projects and supplies a harness-specific `use-rea` skill. Its MCP server is opt-in, so ordinary agent sessions do not start it. The [Agent Pages guard](tools/agent-pages/README.md) ships a hook script with its declarations for three harnesses, [command guards](tools/command-guards/README.md) block heredocs and Git hook bypasses in Claude Code and Codex Bash calls, and [T3 Code Antigravity links](tools/t3code-antigravity/README.md) gives T3-hosted Antigravity sessions the global rule, MCP servers and hooks. The [Aerospace sidebar overlay](tools/.aerospace-sidebar/README.md) is disabled.
 
 A tool with tests keeps a `justfile` in its directory; root `just test`, `just check`, `just coverage`, `just fmt` and `just fix` run each tool's recipe of the same name through `just tools <recipe>`.
 

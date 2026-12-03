@@ -39,13 +39,6 @@ CLAUDE_CODE_MAX_CONTEXT_TOKENS = "1000000"
 goals = true
 
 # Untrusted hooks do not run: approve these once per machine with /hooks.
-[[hooks.PreToolUse]]
-matcher = "^Bash$"
-
-[[hooks.PreToolUse.hooks]]
-type = "command"
-command = 'bun "$HOME/.claude/hooks/guardGitBypass.ts"'
-
 [[hooks.UserPromptSubmit]]
 
 [[hooks.UserPromptSubmit.hooks]]

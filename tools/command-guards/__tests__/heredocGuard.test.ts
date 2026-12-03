@@ -9,7 +9,7 @@ interface HookSettings {
 const toolPath = resolve(import.meta.dir, "../harnesses");
 const harnesses = [
   { name: "claude-code", file: "claude-code/settings.json", fileTool: "Write tool" },
-  { name: "codex", file: "codex/hooks.json", fileTool: "apply_patch" },
+  { name: "codex", file: "codex/config.toml", fileTool: "apply_patch" },
 ];
 const shells = ["/bin/sh", "bash", "zsh", "dash"].filter((shell) => Bun.which(shell) !== null);
 
@@ -37,10 +37,12 @@ const allowed = [
 ];
 
 async function readCommand(file: string): Promise<string> {
-  const settings = (await Bun.file(resolve(toolPath, file)).json()) as HookSettings;
-  const [entry] = settings.hooks.PreToolUse;
-  const command = entry?.hooks[0]?.command;
-  if (command === undefined) throw new Error(`${file} has no PreToolUse command`);
+  const text = await Bun.file(resolve(toolPath, file)).text();
+  const settings = (file.endsWith(".toml") ? Bun.TOML.parse(text) : JSON.parse(text)) as HookSettings;
+  const command = settings.hooks.PreToolUse.flatMap((entry) => entry.hooks.map((hook) => hook.command)).find(
+    (candidate) => candidate.includes("heredocs are disabled"),
+  );
+  if (command === undefined) throw new Error(`${file} has no heredoc guard command`);
   return command;
 }
 

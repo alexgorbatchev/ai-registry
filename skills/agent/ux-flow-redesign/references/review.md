@@ -50,7 +50,7 @@ Include with Setup product direction/owner rules, ticket digest and unit brief:
 
 ## Screenshots
 
-Use [annotate.js](../assets/annotate.js) (top comment documents all `__uxr` helpers: `hide`, `mark`, `markAll`, `markText`, `markRect`, `note`, `clear`; boxes attach to topmost open `<dialog>` and are viewport-fixed, so scroll first and clear/re-mark after scrolling):
+Use [annotate.js](../assets/annotate.js) on live web pages (top comment documents all `__uxr` helpers: `hide`, `mark`, `markAll`, `markText`, `markRect`, `note`, `clear`; boxes attach to topmost open `<dialog>` and are viewport-fixed, so scroll first and clear/re-mark after scrolling). For non-web apps or post-capture PNG annotation, load `agent-snip` and use `agent-snip screen capture` (or `gpui-screenshots` for headless GPUI) with `agent-snip image mark`; use `agent-snip image fit` on HiDPI captures before inspecting and `agent-snip image diff` for before/after pairs:
 
 1. Evaluate `annotate.js` after every navigation/reload (`"uxr ready"`), hide scouted dev overlays with `__uxr.hide('<selector>')`.
 2. Mark with problem-stating labels (not element names) and **check return values** (`mark` returns `"no match for …"`, `markText` `"no element contains …"`, `markAll` `[]` on misses).

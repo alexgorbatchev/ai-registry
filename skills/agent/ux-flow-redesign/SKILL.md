@@ -4,7 +4,7 @@ description: Use when reviewing an application's user experience across many fea
 author: alexgorbatchev
 metadata:
   created_on: 2026-11-15 07:14
-  last_modified: 2026-12-01 10:58
+  last_modified: 2026-12-03 16:02
   status: current
 ---
 
@@ -188,7 +188,7 @@ Run from the project root as `bun <skill>/scripts/<name>.ts` (run with `--help` 
 - **No parallel agents:** see [orchestration](references/orchestration.md#without-parallel-agents).
 - **No docs site:** serve via template server ([publishing](references/publishing.md#serving)); opening HTML from disk is preview-only and does not pass Phase 9.
 - **No feature roster:** Phase 1 creates `<docs>/ux-flows/inventory.md` linked from `<docs>/index.md`.
-- **Not a web app:** keep wireframe vocabulary and legend meanings in the product's own frame; in Phase 2 capture with platform tools, draw numbered boxes/labels on saved images instead of `annotate.js`, and isolate reviewers by profile, data dir or device instead of port/origin.
+- **Not a web app:** keep wireframe vocabulary and legend meanings in the product's own frame; in Phase 2 load `agent-snip` to capture visible windows/screens (or use `gpui-screenshots` for deterministic GPUI scenes) and annotate saved PNGs with `agent-snip image mark` instead of `annotate.js`, and isolate reviewers by profile, data dir or device instead of port/origin.
 
 ## Report to the owner
 

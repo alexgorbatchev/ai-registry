@@ -28,9 +28,8 @@ Read these references when the task reaches their domain:
 
 ## Screenshot evidence
 
-- Render reproducible GPUI views with [gpui-screenshots](gpui.md#testing-screenshots-and-profiling). Use the `agent-snip` CLI for live desktop capture and for comparing, measuring, cropping, or annotating PNG evidence from any Rust project. Compare matching captures with `agent-snip image diff` and open the original images for acceptance.
-- Use the native capture path when the evidence depends on browser or terminal state, mobile device behavior, or OS surfaces outside the app window. Pass those PNGs to `agent-snip` for inspection. Keep interaction drivers and behavioral tests that exercise those surfaces.
-- Replace evidence-only capture or PNG-processing scripts once the shared tools cover their callers and output requirements. Add `gpui-screenshots` only to GPUI projects. Keep evidence tooling out of production builds and nonvisual jobs unless an existing product command or job needs it.
+- Follow `programming`'s **UI evidence** (`agent-snip`) for capture, comparison, measurement, and annotation across Rust projects; render reproducible GPUI scenes with [gpui-screenshots](gpui.md#testing-screenshots-and-profiling).
+- Add `gpui-screenshots` only to GPUI crates under `[dev-dependencies]`, keeping screenshot harnesses out of production builds and nonvisual jobs unless an existing product command or job needs them.
 
 ## Verification and releases
 

@@ -1,6 +1,11 @@
 ---
-description: Analyze git history and write a high-level project evolution report with timestamps, major shifts, deprecations, and a slide-ready summary
-name: 'repo-history'
+name: repo-history
+description: Use when analyzing Git history to write a repository evolution report with dated product and architecture shifts, deprecations, and a slide-ready summary.
+author: alexgorbatchev
+metadata:
+  created_on: 2026-12-04 09:19
+  last_modified: 2026-12-04 09:19
+  status: current
 ---
 
 Write a repository history report that reconstructs the **evolution of the product and codebase from git history**.

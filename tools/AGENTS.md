@@ -6,6 +6,8 @@ Each tool documents itself in its own `AGENTS.md`: what it does, where its parts
 
 ## How the build uses a tool
 
+The ignored `tools/dotfiles-managed-skills/` overlay holds skills published by personal Dotfiles install hooks. Dotfiles owns those bundles and removes them on uninstall or orphan cleanup. Bootstrap reads the current overlay on each run. These skills do not use the Registry vendoring lockfile.
+
 - The build reads only `skills/`, `commands/`, `hooks/`, `harnesses/<target>/skills/`, `harnesses/<path>` settings layers and `tool.json`. Everything else at a tool's root, such as `AGENTS.md`, `justfile`, `bunfig.toml` and `__tests__/`, stays out of the generated output. A skill template can still include a root file through EJS, as `rea/` does with `instructions.md`.
 - Tools layer in code-point name order after the public sources and before private overlays. A `harnesses/<path>` file must match a synced settings file and holds only the tool's own entries; its list entries append to the registry's, so a tool's hooks join the registry's hooks for the same event.
 - A tool whose `requires` path is missing on this machine is skipped with a `⏭️ Skipping tool overlay` build line, and none of its parts reach the output. A tool that is skipped here cannot be checked through this machine's `.output/`.

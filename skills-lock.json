@@ -8,14 +8,6 @@
       "source": "alexgorbatchev/agent-auth-cli",
       "sourceType": "github"
     },
-    "agent-snip": {
-      "commit": "e51a3780d4c5a996cf5dc33f4f7364a1382ea99a",
-      "computedHash": "7fecbe8911294e464644bf3c0730ca9840e4bce9740ba757fb78ab6f3108bccd",
-      "installMode": "copy",
-      "skillPath": "skills/agent-snip/SKILL.md",
-      "source": "alexgorbatchev/agent-snip",
-      "sourceType": "github"
-    },
     "archify": {
       "commit": "ad5d421bdfd25f5375b2f93b89e9a40753dd4e4e",
       "computedHash": "d6b7eff598839262127824ce7fc6a5c9315a4e3d3e0c34719408f99583e99fe9",
@@ -87,14 +79,6 @@
       "computedHash": "",
       "skillPath": "skills/engineering/setup-matt-pocock-skills/SKILL.md",
       "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
-    "sharp-search": {
-      "commit": "3e005a06dfac6fea2767fbfc8cae659e478fbd4d",
-      "computedHash": "7af8d1eae3e03456c178a1b58c9e53e888ed6989226e8984d5240a5bb4e92b17",
-      "installMode": "copy",
-      "skillPath": "skills/sharp-search/SKILL.md",
-      "source": "alexgorbatchev/sharp-search-cli",
       "sourceType": "github"
     },
     "thermo-nuclear-code-quality-review": {

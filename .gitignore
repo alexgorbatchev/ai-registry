@@ -36,3 +36,6 @@ __pycache__/
 /.pi-subagents
 
 /.pi/subagents
+
+# Skills installed and owned by the personal Dotfiles lifecycle hooks
+/tools/dotfiles-managed-skills/

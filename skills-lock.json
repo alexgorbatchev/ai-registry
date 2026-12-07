@@ -9,10 +9,10 @@
       "sourceType": "github"
     },
     "archify": {
-      "commit": "ad5d421bdfd25f5375b2f93b89e9a40753dd4e4e",
-      "computedHash": "d6b7eff598839262127824ce7fc6a5c9315a4e3d3e0c34719408f99583e99fe9",
+      "commit": "6bd17d859f88922f4a1769ceb99efff534f1147a",
+      "computedHash": "6e36304bd39df586d014ab6b91eeea5ceb06ab0b4d03996119fdf5233c18f4f0",
       "installMode": "copy",
-      "ref": "ad5d421bdfd25f5375b2f93b89e9a40753dd4e4e",
+      "ref": "6bd17d859f88922f4a1769ceb99efff534f1147a",
       "skillPath": "archify/SKILL.md",
       "source": "alexgorbatchev/archify",
       "sourceType": "github"

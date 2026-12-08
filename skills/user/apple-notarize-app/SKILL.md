@@ -4,7 +4,7 @@ description: Use when signing, notarizing, stapling, or verifying a macOS app fo
 author: alexgorbatchev
 metadata:
   created_on: 2026-10-26 14:46
-  last_modified: 2026-12-01 10:58
+  last_modified: 2026-12-08 11:37
   status: current
 ---
 
@@ -15,7 +15,7 @@ Before asking setup questions, read `${APPLE_NOTARIZE_CONFIG:-$HOME/.config/appl
 1. Resolve target app, version, architectures, intended output, and any existing release from the request and repository guidance. Distinguish local development builds, installed apps, and published downloads — checking one does not establish the status of the others. Ask if the target remains ambiguous while continuing independent inspection.
 2. Inspect existing build and signing workflows first. Use the intended release artifact; never silently substitute a debug build, rebuild a released version from different source, bump its version, or move a release tag.
 3. Verify `notarytool`, `stapler`, and the valid **Developer ID Application** identity + private key for the intended team (`security find-identity -v -p codesigning`). If the configured fingerprint changed, find the valid replacement for the same team rather than assuming membership is missing; resolve identity or team ambiguity before signing.
-4. Reuse the configured Keychain profile (default `AppleNotarization`) and validate with `xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" --output-format json`. A missing profile does not imply missing membership or signing certificates. Load [references/setup.md](references/setup.md) when credentials or signing prerequisites need setup or repair.
+4. Validate the configured Keychain profile (default `AppleNotarization`) with `xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" --output-format json`. If the profile is missing or locked, validate the saved account, team, and configured app-specific password directly with `notarytool history` before requesting input. Load [references/setup.md](references/setup.md) for credential setup or repair.
 
 Keep credential values out of chat, logs, repository files, and command tracing. Consult current Apple notarization docs and installed tool `--help` when platform flags are uncertain.
 
@@ -28,7 +28,7 @@ Keep credential values out of chat, logs, repository files, and command tracing.
 
 ## Submit and resolve the result
 
-Archive with `ditto -c -k --sequesterRsrc --keepParent "$STAGED_APP" "$SUBMISSION_ZIP"`, submit via `xcrun notarytool submit "$SUBMISSION_ZIP" --keychain-profile "$NOTARY_PROFILE" --output-format json`, and persist the submission ID and archive SHA-256 in the ignored working directory. Poll with `notarytool wait` (`--timeout 60s`), `info`, and `log`.
+Archive with `ditto -c -k --sequesterRsrc --keepParent "$STAGED_APP" "$SUBMISSION_ZIP"`, submit via `xcrun notarytool submit "$SUBMISSION_ZIP" --output-format json` with the validated credentials, and persist the submission ID and archive SHA-256 in the ignored working directory. Use the same credentials for `notarytool wait` (`--timeout 60s`), `info`, and `log`.
 
 - A wait timeout leaves Apple's submission running: keep waiting on the same ID instead of uploading duplicates. If submission output is lost, reconcile recent `notarytool history` against the artifact before retrying.
 - Require explicit `Accepted` status. Fetch and inspect `notarytool log` even after acceptance to separate warnings from blocking errors. On rejection, fix the reported cause, repeat affected build/signing checks, and resubmit.

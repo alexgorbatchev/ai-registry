@@ -22,9 +22,11 @@ Choose the mode from the request and follow its reference:
 
 Every mode also applies [External Contributors](#external-contributors) whenever a PR is merged, closed, or replaced by another PR.
 
-## Start Required Review
+## Required Review
 
 If you own delivery of a PR and the repository requires independent review, initiate it yourself via the repository's designated review workflow as soon as its prerequisites pass, using the current head and check results. A PR watch only reports changes (it does not launch the reviewer), and an empty hosted checks list does not delay review when the repository accepts a passing local check record. Re-initiate required re-review when the head changes and its prerequisites pass; if you cannot start the reviewer, record the specific blocker and keep the review gate open.
+
+When the repository assigns you responsibility for posting the independent verdict, submit it for the reviewed commit using the designated GitHub identity. If the available tool cannot submit as that identity, report the submission blocker. A configured reviewer account alone does not establish that a review is underway.
 
 ## Attachments
 

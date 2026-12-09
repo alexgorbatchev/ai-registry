@@ -1,3 +1,5 @@
 # Update and bootstrap this checkout every five minutes.
 # The script owns locking and writes output to .state/scheduled-update.log.
-*/5 * * * * /usr/bin/env PATH="$HOME/.dotfiles/.generated/bin:$PATH" just scheduled-update
+# zsh reads the environment that interactive builds use, such as AI_REGISTRY_OVERLAY;
+# cron's /bin/sh does not, and a build without it removes the overlay's settings.
+*/5 * * * * /usr/bin/env PATH="$HOME/.dotfiles/.generated/bin:$PATH" zsh -c 'just scheduled-update'

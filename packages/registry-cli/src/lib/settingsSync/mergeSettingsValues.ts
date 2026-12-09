@@ -1,5 +1,5 @@
 import { isJsonObject } from "./isJsonObject";
-import { expandKeyPathPattern, getAtKeyPath, isUnderKeyPathPattern, setAtKeyPath } from "./keyPathUtils";
+import { ANY_KEY, expandKeyPathPattern, getAtKeyPath, isUnderKeyPathPattern, setAtKeyPath } from "./keyPathUtils";
 import type {
   IJsonObject,
   ISettingsConflict,
@@ -138,6 +138,15 @@ function applySourceJsonObject(
   removeEmptiedParents(liveValue, setting.keyPath, () => false);
 }
 
+// A live-only field below a wildcard entry, such as an MCP server's headers, belongs to
+// that entry. Once the merge drops the entry, keeping the field would recreate it without
+// the rest of its settings, such as a server with credentials but no transport.
+function hasMergedEntry(merged: IJsonObject, pattern: SettingsKeyPath, keyPath: SettingsKeyPath): boolean {
+  const entryLength = pattern.lastIndexOf(ANY_KEY) + 1;
+  if (entryLength === 0 || entryLength === keyPath.length) return true;
+  return isJsonObject(getAtKeyPath(merged, keyPath.slice(0, entryLength)));
+}
+
 // Three-way merge of a harness settings file. Keys changed on only one side since
 // the base take that side's value, so harness-made changes flow into the source
 // and source changes flow into the live file. When both sides changed the same
@@ -150,7 +159,9 @@ export function mergeSettingsValues(input: IMergeSettingsValuesInput): ISettings
   const liveValue = structuredClone(merged);
   const sourceValue = structuredClone(merged);
   const liveOnlyKeyPaths = input.liveOnlyKeyPaths.flatMap((pattern) =>
-    expandKeyPathPattern(pattern, [input.live, input.source, merged]),
+    expandKeyPathPattern(pattern, [input.live, input.source, merged]).filter((keyPath) =>
+      hasMergedEntry(merged, pattern, keyPath),
+    ),
   );
   for (const keyPath of liveOnlyKeyPaths) {
     const liveOnlyValue = getAtKeyPath(input.live, keyPath);

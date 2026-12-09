@@ -190,6 +190,18 @@ describe("mergeSettingsValues", () => {
     });
   });
 
+  it("drops wildcard live-only fields with the entry the source removed", () => {
+    const server = { url: "https://docs.example", headers: { Authorization: "Bearer secret" } };
+    const result = mergeSettingsValues({
+      base: { mcp: { docs: server } },
+      live: { mcp: { docs: server } },
+      source: { mcp: {} },
+      liveOnlyKeyPaths: [["mcp", "*", "headers"]],
+    });
+
+    expect(result).toEqual({ liveValue: { mcp: {} }, sourceValue: { mcp: {} }, conflicts: [] });
+  });
+
   it("does not leave empty parents in the source when they only held live-only keys", () => {
     const result = mergeSettingsValues({
       base: {},

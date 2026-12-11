@@ -4,7 +4,7 @@ description: Use when designing, implementing, debugging, refactoring, testing, 
 author: alexgorbatchev
 metadata:
   created_on: 2026-10-15 16:55
-  last_modified: 2026-12-11 11:59
+  last_modified: 2026-12-11 12:40
   status: current
 ---
 
@@ -21,7 +21,7 @@ metadata:
 - Do not introduce backward-compatibility layers, migrations, or shims for old behavior unless explicitly requested.
 - Implement the full required behavior; do not substitute stubs, mock layers, or shallow code, and do not evade checks or policy rules via cosmetic renaming, hidden files, or inline stubs.
 - Choose the native primitive whose semantics match the requirement instead of emulating it with wrappers or overrides; use supported extension points without violating semantic or lifecycle contracts.
-- **Out-of-scope repair**: Fix confirmed defects and convention violations anywhere in the repository—regardless of task scope, diff boundaries, or pre-existing status—when the correction is clear, preserves intended behavior, and can be validated (use a separate commit when clearer). Decide technical choices raised by a repair yourself and record them; ask only for product decisions, destructive or irreversible actions outside the shared task cleanup authorization, changes to intended behavior users depend on, or substantially more work. Apply **Work tracking** to repairs that need a separate record.
+- **Out-of-scope repair**: Fix confirmed defects and convention violations anywhere in the repository, and in tools whose source repository the user owns—regardless of task scope, diff boundaries, or pre-existing status—when the correction is clear, preserves intended behavior, and can be validated (use a separate commit when clearer). Decide technical choices raised by a repair yourself and record them; ask only for product decisions, destructive or irreversible actions outside the shared task cleanup authorization, changes to intended behavior users depend on, or substantially more work. Apply **Work tracking** to repairs that need a separate record.
 - Distinguish user-visible defects from tooling gaps, theoretical edge cases, and regressions introduced by a proposed repair. A missing coverage-report entry alone proves neither a defect nor insufficient coverage. Establish concrete necessity before adding process supervision, infrastructure, or broad dependency investigations.
 
 ### Libraries and dependencies

@@ -4,7 +4,7 @@ description: Use when inspecting development, home-directory, or Docker disk usa
 author: alexgorbatchev
 metadata:
   created_on: '2026-10-05 07:10'
-  last_modified: 2026-12-02 07:08
+  last_modified: 2026-12-15 15:29
   status: current
 ---
 
@@ -43,7 +43,7 @@ Never infer disposal from `.tmp`, `.cache`, `.output`, or `.workspaces` names. R
 - Removal paths resolve relative to `--root`; absolute paths must be strictly inside `--root`. Commands reject filesystem-root cleanup, duplicates/overlaps, symlink targets or ancestors, filesystem crossings, Git metadata, and root's `.state`. Never pass wildcards or shell-expanded lists.
 
 **Scan semantics** (shared by `disk assess`, `folders list`, `dependencies`, and `worktrees`):
-- Single physical traversal on the root filesystem: ignores symlinks, stays on one filesystem, counts each hard-linked file once (regular-file allocations and timestamps).
+- Single physical traversal on the root filesystem: ignores symlinks, stays on one filesystem, counts each hard-linked file once (regular-file allocations and timestamps). Git-registered worktree paths are reconciled with their physical paths within the scan root.
 - `restricted` (`EACCES`/`EPERM` below root): excluded from totals without failing the scan; ancestors' allocations stay unknown, so dependency/worktree entries above them fail as errors and stale classification skips them. On macOS, Full Disk Access brings most into scope. An unreadable or missing scan root is an error.
 - Vanished (`ENOENT`) paths during scan are omitted without failing; a deleted directory still registered in Git is reported `prunable`. Non-`ENOENT` failures stay errors.
 - Invalid `.git` metadata (not a repo, broken gitfile, missing worktree, different resolved top level) is reported as data, not an error: owned dependencies are preserved as `invalid Git metadata`, and `.workspaces` entries beneath it have unknown registration. Ownership refusals and other Git errors stay errors.

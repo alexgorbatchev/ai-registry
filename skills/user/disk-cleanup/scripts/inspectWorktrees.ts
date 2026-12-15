@@ -75,12 +75,16 @@ async function inspectRegistrations(repositories: string[], check: RepositoryChe
 }
 
 async function inspectRegisteredWorktree(
+  root: string,
   report: WorktreeReport,
   measure: (path: string) => Promise<number>,
   errors: InspectionError[],
 ): Promise<WorktreeReport | null> {
   try {
     if (!report.isPrunable) {
+      const path = await realpath(report.path);
+      if (!isWithin(root, path)) return null;
+      report.path = path;
       report.bytes = await measure(report.path);
       Object.assign(report, await statusEntries(report.path));
     }
@@ -131,14 +135,14 @@ export async function inspectWorktrees(
         changedEntries: null,
         ignoredEntries: null,
       };
-      return inspectRegisteredWorktree(report, measure, errors);
+      return inspectRegisteredWorktree(root, report, measure, errors);
     },
     { concurrency: 4 },
   );
   for (const report of reports) if (report) known.set(report.path, report);
   const registered = new Set(candidates.map((worktree) => worktree.path));
   const workspaces = await pMap(
-    items.workspaces.filter((workspace) => !registered.has(workspace.path)),
+    items.workspaces.filter((workspace) => !registered.has(workspace.path) && !known.has(workspace.path)),
     async (workspace): Promise<WorktreeReport | null> => {
       let bytes: number | null = null;
       try {

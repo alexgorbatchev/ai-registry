@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { rm } from 'node:fs/promises';
+import { rm, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { inspectDependencies } from '../inventory';
 import { inspectWorktrees } from '../inspectWorktrees';
@@ -49,6 +49,32 @@ test('linked worktree inspections overlap within a bound and retain dirty and ig
     ignoredEntries: 1,
   });
   expect(result).toEqual(await inspectWorktrees(root, inventory, measure));
+});
+
+test('a registered worktree reached through a directory symlink is measured once at its physical path', async () => {
+  const repository = await createRepository(root, 'repository');
+  const worktree = join(repository, '.workspaces/feature');
+  git(repository, ['worktree', 'add', '-b', 'feature', worktree]);
+  const alias = join(root, 'alias');
+  await symlink(repository, alias, 'dir');
+  const registeredPath = join(alias, '.workspaces/feature');
+  const gitDirectory = git(worktree, ['rev-parse', '--absolute-git-dir']).trim();
+  await Bun.write(join(gitDirectory, 'gitdir'), `${registeredPath}/.git\n`);
+  expect(git(repository, ['worktree', 'list', '--porcelain'])).toContain(`worktree ${registeredPath}\n`);
+  await Bun.write(join(worktree, 'untracked'), 'keep');
+
+  const { inventory, measure } = await discover(root);
+  const inspection = await inspectWorktrees(root, inventory, measure);
+
+  expect(inspection.errors).toEqual([]);
+  expect(inspection.worktrees).toEqual([
+    expect.objectContaining({
+      path: worktree,
+      isRegistered: true,
+      bytes: await measure(worktree),
+      changedEntries: 1,
+    }),
+  ]);
 });
 
 test('worktrees and dependencies removed after discovery are not reported as errors', async () => {

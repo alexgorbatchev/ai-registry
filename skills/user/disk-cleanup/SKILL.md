@@ -4,7 +4,7 @@ description: Use when inspecting development, home-directory, or Docker disk usa
 author: alexgorbatchev
 metadata:
   created_on: '2026-10-05 07:10'
-  last_modified: 2026-12-15 15:29
+  last_modified: 2026-12-15 15:45
   status: current
 ---
 
@@ -17,6 +17,11 @@ Requires Bun, Git, and GNU `du`, `df`, and `rm` (auto-resolved, preferring `gdu`
 1. Identify the target root, defaulting to `$HOME`, and pass it explicitly via `--root` (the CLI default is `.`).
 2. Run `disk assess --root <target> --system` for general machine disk-space requests on macOS or Linux; omit `--system` for a selected project or directory. Wait for the final `assessment complete` / `assessment INCOMPLETE` line and process exit before recommending or asking about deletions — never act on early cache output while sections are pending.
 3. Report the largest paths across the entire root, including development projects and hidden directories. On `INCOMPLETE`, report successful sections alongside every failed section and its errors; never present incomplete coverage as full. Report `restricted` paths as unscanned exclusions, and never sum nested or overlapping directory totals.
+   For a full assessment or rescan, render labeled horizontal bars inline for free space, the largest storage areas,
+   build/cache and stale-tooling candidates, and Docker reclaim estimates. Give each group its own scale and units.
+   Lead with free space and percent used, and compare with the last verified reading for the same filesystem when
+   available. Keep Docker's reported estimates distinct from observed host space. Show coverage gaps and verified
+   app-backup findings when available. If inline rendering is unavailable, present the figures in a chat table.
 4. Drill down where needed: `disk inspect` for fixed-depth directories smaller than `--size`, `folders list` for stale folders, `dependencies list` for full dependency rows (assessment summarizes entries under 1/10th of `--size`), `worktrees list` for workspace registration and status, and `rust list` + [Rust cleanup workflow](references/rust-cleanup.md) for Cargo builds.
 5. Match proposed targets to existing user authorization; an inspection request authorizes no deletion.
 6. Run the removal command without `--execute` to preview current targets. Present the concrete preview to request any missing authorization; add `--execute` only within authorization.

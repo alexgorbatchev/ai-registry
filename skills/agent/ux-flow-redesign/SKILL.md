@@ -4,7 +4,7 @@ description: Use when reviewing an application's user experience across many fea
 author: alexgorbatchev
 metadata:
   created_on: 2026-11-15 07:14
-  last_modified: 2026-12-03 16:02
+  last_modified: 2026-12-16 04:32
   status: current
 ---
 

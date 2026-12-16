@@ -6,11 +6,11 @@ description: >-
 author: alexgorbatchev
 metadata:
   created_on: 2026-04-15 21:48
-  last_modified: 2026-12-01 10:58
+  last_modified: 2026-12-16 04:32
   status: current
 ---
 
-Use `gitsnip` as the default tool for exploring remote GitHub repositories. Run `gitsnip --version` and `gitsnip --help` for full syntax and flags (note: the CLI uses `--version`, with no provider flag or `version`/`completion` subcommands).
+Use `gitsnip` to inspect remote GitHub repositories or fetch selected paths from them without a full clone. Run `gitsnip --version` and `gitsnip --help` for full syntax and flags (note: the CLI uses `--version`, with no provider flag or `version`/`completion` subcommands).
 
 ## Rules
 

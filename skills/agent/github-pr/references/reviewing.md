@@ -13,10 +13,10 @@
 5. Evaluate the complete review, then present one review item at a time with all its questions and proposed actions together (batch only when explicitly requested). Wait for the user's decision or instruction to move on before presenting the next item; queue approved actions without implementing them. Write analysis in plain language about behavior and design without code snippets (the required target code block is exempt):
    - Show both the reviewer's verbatim comment and its exact target in the same response, including reprints (a link, filename, summary, or related code does not substitute). For inline code, show the exact targeted lines in a fenced code block with file path, line numbers, and revision link (`https://github.com/{owner}/{repo}/blob/{revision}/{path}#L{line}` or `#L{start}-L{end}`); use the diff hunk and original revision for outdated comments and label current-head comparisons separately. For prose (including PR descriptions), retrieve and quote the exact criticized passage before the comment (never reconstruct from paraphrase). If no target exists or it cannot be retrieved, say so; never substitute or invent.
    - Keep prose quotes at a single blockquote level (never nest).
-   - Start every item (including reprints) with `**F<ID> · <short title> (N more to go)**` (`(0 more to go)` on the last item). Count unpresented review comments remaining after this item (excluding current, already presented, author notes, and queued work); keep IDs stable and recalculate if the queue changes. An approved overlapping fix does not replace presenting a reviewer's comment.
+   - Start every item (including reprints) with `**f<ID> · <short title> (N more to go)**` (`(0 more to go)` on the last item). Count unpresented review comments remaining after this item (excluding current, already presented, author notes, and queued work); keep IDs stable and recalculate if the queue changes. An approved overlapping fix does not replace presenting a reviewer's comment.
    - Card format:
      ```markdown
-     **F1 · {short title} ({N} more to go)**
+     **f1 · {short title} ({N} more to go)**
 
      > **[`{path}`]({file-url})**: {what the file or code is}
      >
@@ -26,25 +26,25 @@
      > **@{author}** · [comment]({comment-html-url})
      > {comment text}
 
-     **TL;DR:** {verdict}
-     - **F1.1** {point with evidence}
+     {verdict}
+     - **f1i1** {point with evidence}
 
      **Recommended action:**
-     - **F1A1** {what to do or reply}
+     - **f1a1** {what to do or reply}
 
      ---
      ```
    - Do not draft a reply for comments needing code, design, or other actions (reply after taking the action, describing what was done). For answer-only comments, put the proposed reply directly under the action as a single-level blockquote starting with `**@{login}** · reply` (`gh api user --jq .login`), following SKILL.md Writing Rules, ending with an empty `>` line so terminal Markdown renderers close the blockquote cleanly:
      ```markdown
-     - **F1A1** Reply; no code change needed:
+     - **f1a1** Reply; no code change needed:
 
        > **@{login}** · reply
        > {reply text}
        >
      ```
-   - After reviewer comments, present issues reviewers missed one at a time using `**D1**`-style IDs.
+   - After reviewer comments, present issues reviewers missed one at a time using `**d1**`-style IDs.
 6. Settle every item's disposition before starting fixes or posting replies; maintain a per-PR decision record with stable IDs, chosen actions, and open questions. Approved action IDs queue work without starting while other decisions remain open; `Next` moves on without approving skipped items (revisit skipped/unanswered items individually before fixes). An item is settled only by existing user direction establishing a fix, reply, no-change decision, or explicit deferral (with reason/blocker; never infer approval or silently defer). Continue investigation while decisions remain open, keeping fixes, commits, pushes, replies, and thread resolution queued unless the user changes the sequence. Once every item is settled, state the agreed queue and execute its authorized work without requesting another blanket confirmation; complete and verify fixes before posting their replies (fix auth alone does not authorize replies or thread resolution).
-7. Post each approved reply (e.g., `F2A1`) after the decision phase and fix verification without asking again, writing the proposed or user-corrected body to `.tmp/pr-<number>/reply-<ID>.md` and passing `-F body=@<file>`:
+7. Post each approved reply (e.g., `f2a1`) after the decision phase and fix verification without asking again, writing the proposed or user-corrected body to `.tmp/pr-<number>/reply-<ID>.md` and passing `-F body=@<file>`:
    - Inline comment: `POST repos/{owner}/{repo}/pulls/{number}/comments/{comment_id}/replies` targeting the thread's top-level comment (GitHub rejects replies to replies).
    - PR-level feedback (review-submission bodies and conversation comments): post inline on the changed code directly addressing each concern via `POST repos/{owner}/{repo}/pulls/{number}/comments` (`commit_id`, `path`, `side`, `line`, plus `start_line`/`start_side` for ranges); if no valid code anchor exists, state that limitation and use `POST repos/{owner}/{repo}/issues/{number}/comments` (never attach to arbitrary code). Start **every** comment answering PR-level feedback — including supporting explanations (tests, helpers, dependencies, shared infra) and edited explanations — with a Markdown blockquote of the **verbatim passage from the original PR-level comment being addressed** (no greeting, attribution, or preamble before it), followed by the first-person answer and a link to the original review or comment (use the same quote-first body in previews):
      ```markdown

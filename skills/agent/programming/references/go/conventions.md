@@ -35,11 +35,7 @@
 
 ## Dependencies & Library Selection
 
-Before introducing new third-party functionality:
-
-1. Research established, maintained Go libraries solving the problem.
-2. Rank candidates by maturity and adoption (GitHub stars, commit activity, release cadence, issue turnaround, adoption).
-3. Present ranked candidates with GitHub URLs, feature summaries, and adoption metrics, and let the user select before writing code or adding imports.
+Before introducing new third-party functionality, research established, maintained Go libraries solving the problem, rank them by maturity and adoption (GitHub stars, commit activity, release cadence, issue turnaround), and choose the best fit. Record the choice, the runners-up and the reason in the task record or ticket.
 
 ### Mandatory Libraries
 

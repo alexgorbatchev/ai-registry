@@ -35,7 +35,7 @@ Keep worktree deletion in native Git and preserve tracked files, ignored files, 
 Do not replace failed Git inspection with an inactivity guess or add `--force` to make removal pass.
 
 Automatically record explicit standing user instructions, such as “always do X” or “never do Y,” in the narrowest applicable `AGENTS.md` or existing policy file without requiring a separate request to save them. Update an existing rule in place when the user clearly changes it. Keep one-task directions, progress, and session data out of policy files. Ask only when the intended policy scope or resolution of a material conflict is unclear.
-For runtime-changing code outside `scripts/`, change a test file and maintain 90% coverage. This coverage rule
-excludes `scripts/`; its deletion behavior must still have real behavioral tests.
+Cover behavior changes in `scripts/`, deletion behavior included, with real behavioral tests. The 90% coverage gate
+excludes `scripts/`, so this skill has no `coverage` recipe.
 Use existing user authorization for cleanup. Request missing authorization after presenting exact deletion targets.
 Never publish releases, tags, packages, or production deployments without explicit user authorization.

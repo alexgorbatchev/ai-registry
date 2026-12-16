@@ -4,7 +4,7 @@ description: Configure Claude Code (`claude`) memory, settings, skills, commands
 author: alexgorbatchev
 metadata:
   created_on: 2026-09-18 18:00
-  last_modified: 2026-09-19 15:10
+  last_modified: 2026-12-16 04:32
   status: current
 ---
 
@@ -35,9 +35,8 @@ metadata:
 
 ## AGENTS.md Support
 
-- Claude Code natively supports `AGENTS.md` for project memory alongside `CLAUDE.md`.
-- Treat `AGENTS.md` as the shared cross-harness project instruction file.
-- When both `AGENTS.md` and `CLAUDE.md` exist, `CLAUDE.md` serves as Claude-specific instructions that layer on top.
+- By default Claude Code loads `AGENTS.md` (and `.claude/AGENTS.md`) only in a project with no `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md`; the "Project instructions" option in `/config` can instead load both files or only `CLAUDE.md`.
+- Treat `AGENTS.md` as the shared cross-harness project instruction file; in a project that also has `CLAUDE.md`, have `CLAUDE.md` import or link it unless both are loaded.
 
 ## Runtime State
 

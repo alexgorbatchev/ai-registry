@@ -11,4 +11,4 @@ If there are no failures, that means our fix is not covered by our tests. In tha
 - Re-apply the fix.
 - Re-run the tests to verify the fix.
 
-**CRITICAL**: If the test passes without the fix, the test must be reworked, otherwise it's a useless test.
+A test that passes without the fix does not cover it; keep reworking it until it fails without the fix and passes with it.

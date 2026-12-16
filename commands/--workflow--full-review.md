@@ -271,7 +271,7 @@ reviewed_at: <timestamp>
 
 # Review Summary
 - Findings: critical=<n>, moderate=<n>, minor=<n>
-- Coverage: <overall %> (target: 90%)
+- Coverage: <overall percent> (target: 90%)
 - Test status: <pass/fail + key notes>
 
 # Project Review Runbook
@@ -370,7 +370,7 @@ Each issue must include:
 
 ## Important notes
 
-- Be thorough. Read actual source code — do not guess from file names.
+- Read actual source code — do not guess from file names.
 - Every claim must be backed by a specific file path and function/symbol reference.
 - Do not report issues that have already been fixed.
 - Do not list intentional design decisions as issues.

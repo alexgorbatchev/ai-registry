@@ -4,7 +4,7 @@ description: Use when building rapid working local demos, full-stack prototypes,
 author: alexgorbatchev
 metadata:
   created_on: 2026-08-20 14:15
-  last_modified: 2026-12-01 10:58
+  last_modified: 2026-12-16 04:32
   status: current
 ---
 
@@ -31,6 +31,6 @@ metadata:
 
 ## Verification and delivery
 
-- **`package.json` scripts:** Include `"dev": "bun --watch src/index.ts"`, `"start": "bun src/index.ts"`, and `"test": "bun test"`.
+- **`justfile` recipes:** Include `dev` (`bun --watch src/index.ts`), `run` (`bun src/index.ts`), and `test` (`bun test`); keep `package.json` to metadata and dependencies.
 - **End-to-end verification (`verify.ts`):** Boot the server on port `0`, execute `fetch()` calls against Web UI forms and REST endpoints, and assert `0` `<script>` tags in returned HTML.
 - **Final delivery:** Provide start and test commands, summarize verified acceptance-check results, and state known gaps, unfinished work, blockers, failed or unrun checks, and the next action to resume. Do not assign a completion score.

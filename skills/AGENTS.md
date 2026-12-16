@@ -43,8 +43,6 @@ Default new skills to `<project>/.agents/skills/<skill-name>/SKILL.md`, using th
 
 ## Validation
 
-Use `prompt-writer` whenever generating, writing, or revising AI agent instructions, including skill bodies. It owns agent-facing composition and token economy: retain only content that changes a decision, supplies required context, or prevents a concrete failure, while preserving obligations. `skill-writer` requires it and owns skill-specific routing, frontmatter, resources, and validation; `docs-writer` owns project documentation structure and maintenance.
-
 Review instructions for AI agent execution with concrete acceptance checks and at most two review-and-fix rounds. Finish when required checks pass; record unresolved blockers without claiming completion and continue independent authorized work. Do not require numerical quality scores.
 
 Write skill frontmatter descriptions using positive trigger conditions only. Never include negative triggers or exclusion clauses in `description`; place excluded tasks and operational boundaries in the skill body instead.

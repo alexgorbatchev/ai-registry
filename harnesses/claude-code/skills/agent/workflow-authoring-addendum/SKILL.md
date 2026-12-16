@@ -4,7 +4,7 @@ description: If workflow-authoring skill is used, this skill must be used as wel
 author: alexgorbatchev
 metadata:
   created_on: 2026-11-14 08:44
-  last_modified: 2026-11-23 15:34
+  last_modified: 2026-12-16 04:32
   status: current
 ---
 
@@ -50,4 +50,4 @@ Claims carry no worker identity, and every session claims as the same account. F
 
 ## Sizing
 
-- Run agents under the lane rule in the shared instructions: one agent at a time doing heavy work (builds, test suites, browsers, dev servers), and at most one other agent beside it doing only basic work such as reading or editing text. Log any coverage the workflow drops or caps.
+- Run at most one agent doing heavy work (builds, test suites, browsers, dev servers) at a time, and at most one other agent beside it doing only basic work such as reading or editing text: the machine's disk, memory and CPU are limited, and parallel heavy work fails for reasons unrelated to the code. Log any coverage the workflow drops or caps.

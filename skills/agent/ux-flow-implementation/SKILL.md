@@ -4,14 +4,14 @@ description: Use when delivering filed UX flow redesigns as working software, in
 author: alexgorbatchev
 metadata:
   created_on: 2026-11-20 07:04
-  last_modified: 2026-12-08 22:43
+  last_modified: 2026-12-16 04:32
   status: current
 ---
 
 ## Execute the task
 
 1. Establish the authorized scope: the named tickets, or the redesign epic's queue when the owner authorized queue execution. Implement nothing else; review-only requests produce reviews and tickets, not code. The inputs are what a UX flow redesign delivers (the `ux-flow-redesign` skill produces them): landed proposals, wireframes and a shared pattern reference, and one redesign ticket per flow carrying its acceptance criteria.
-2. Load `programming` and `issue-tracker` and follow them throughout. Your system instructions and `programming` own the lane, test-gating and blind-review rules; this skill applies them through the brief's final gate and each wave's blind review, and never relaxes them.
+2. Load `programming` and `issue-tracker` and follow them throughout. `programming` owns the test-gating and blind-review rules; this skill applies them through the brief's final gate and each wave's blind review, and never relaxes them. [Waves](references/waves.md#lanes-and-capacity) owns lanes and capacity.
 3. Set up under **Setup**, then run the steps under **Deliver** in order. Resume before starting anything new: read [waves](references/waves.md#resume) first when `<local>/units/impl-*.json` checkpoints or tickets claimed by earlier units exist.
 4. Report under **Report**.
 

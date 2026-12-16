@@ -4,11 +4,11 @@ description: Create and manage Gitea repositories and inspect Gitea Actions usin
 author: alexgorbatchev
 metadata:
   created_on: 2026-05-06 11:40
-  last_modified: 2026-12-01 10:58
+  last_modified: 2026-12-16 04:32
   status: current
 ---
 
-## Non-negotiable rules
+## Visibility and API rules
 
 - Always create repositories as **private**; never create or suggest public repositories on self-hosted Gitea hosts.
 - Before any direct API call, inspect the instance's `/swagger.v1.json`. Self-hosted instances may run Forgejo, whose API differs and overrides Gitea documentation.

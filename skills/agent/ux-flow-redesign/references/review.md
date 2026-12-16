@@ -39,7 +39,7 @@ Run inline before launching parallel units:
 
 Include with Setup product direction/owner rules, ticket digest and unit brief:
 
-- **Role:** senior product designer and front-end engineer; hands-on, honest, concrete, thorough.
+- **Role:** senior product designer and front-end engineer.
 - **Observe, then ground:** exercise every brief flow live first, then trace code (`path:line`). Verify backend/API needs against API docs/catalog and set `needsBackend: true`.
 - **Respect contracts:** read owning component's documented intent before calling behavior a defect; keep binding contracts or explicitly name contract changes.
 - **Benchmark:** compare against named domain best-in-class tools and OS/bulk-editing conventions; aim to beat them, not match parity.

@@ -4,7 +4,7 @@ description: Use when creating, reviewing, or modifying skills, commands, the sh
 author: alexgorbatchev
 metadata:
   created_on: 2026-04-17 21:08
-  last_modified: 2026-12-03 10:46
+  last_modified: 2026-12-16 04:32
   status: current
 ---
 
@@ -25,7 +25,7 @@ Before changing asset placement, generation, state synchronization/bootstrap, or
 
 ## Core Rules
 
-- **USE SOURCE REFERENCE FIRST:** When diagnosing harness issues, analyzing behavioral contracts, or updating configurations, consult `harnesses/<target>/.tmp/<target>-source/` first — never guess, assume, or rely on memory. If absent, run `./harnesses/<target>/fetch-source.sh`.
+- **Harness source reference:** When diagnosing harness issues, analyzing behavioral contracts, or updating configurations, consult `harnesses/<target>/.tmp/<target>-source/` before relying on memory; if absent, run `./harnesses/<target>/fetch-source.sh`. Antigravity is closed source and has no `fetch-source.sh`; use its documentation and the installed binary as `<%- repo_root %>/harnesses/AGENTS.md` describes.
 - **Policy owners:** Use `prompt-writer` for any AI agent instructions, `skill-writer` for skill bundle conventions and validation, `docs-writer` for project docs and ticket content (not ticket storage or lifecycle), `system/system.md` for shared execution policy, `programming` for engineering delivery, cleanup, and library guidance (keep dependency investigation within task scope), externally maintained `issue-tracker` for task lifecycle, and durable task records for active queue mandates and checkpoints.
 - **Standing instructions & boundaries:** Automatically record explicit standing user instructions in the narrowest applicable `AGENTS.md` or policy file without asking (update superseded wording in place; omit one-task directions and session history; ask only when scope or conflict resolution is unclear). Never conflict with harness built-in instructions, augment tool-calling heuristics (tool ordering, shell splitting/chaining, async-wait/turn-ending workarounds, tool-specific stop rules), or paper over harness/host runtime bugs in shared guidance. `commands/` and `skills/user/` are user-invokable only and must never be relied on for autonomous workflows.
 - **Instruction-maintenance scope:** Keep edits, commits, and merges within authorized scope. Record newly specified but unimplemented enforcement as follow-up work rather than a prerequisite; preserve existing gates and report unverified enforcement accurately. A user-deferred generation or application step suspends only itself and actual dependents.

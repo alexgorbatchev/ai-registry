@@ -19,7 +19,7 @@ Use this structure unless a narrower doc is requested:
 11. **Implementation order**: sequence minimizing integration risk.
 12. **Testing plan**: server, frontend, and end-to-end coverage.
 13. **Out-of-scope / rejection list**: behaviors implementations must reject during review.
-14. **Definition of done**: objectively testable completion criteria, including an independent review pass via a review workflow or review subagent (e.g., `engdesign:review` or equivalent) resolved until a completely clean review is returned.
+14. **Definition of done**: objectively testable completion criteria, including an independent review pass via a review workflow or review subagent resolved until a completely clean review is returned.
 
 ## 2. Endpoint and stream contracts
 

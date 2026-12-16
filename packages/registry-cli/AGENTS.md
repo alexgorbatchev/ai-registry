@@ -14,5 +14,5 @@ This package implements the repository build, bootstrap, and synchronization com
 
 ## Boundaries & Quality Rules
 
-- For executable behavior changes, add or update meaningful behavioral tests and apply the root [testing and coverage policy](../../AGENTS.md#development-workflow): at least 90% line coverage and 90% function coverage across this package's non-test source, including unexecuted files and excluding `scripts/` directories. Document and configure the command, source scope, metrics, and exclusions; handle blocking baseline failures under the prerequisite-repair policy. Do not weaken gates or make token test edits.
+- For executable behavior changes, follow the root testing and coverage policy in [Commands and validation](../../AGENTS.md#commands-and-validation); it applies to this package's non-test source.
 - Always verify generated harness outputs in `.output/` after changing build or harness logic.

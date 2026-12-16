@@ -4,7 +4,7 @@ description: Use when reading, writing, reviewing, reorganizing, or archiving pr
 author: alexgorbatchev
 metadata:
   created_on: 2026-06-04 11:44
-  last_modified: 2026-12-16 04:32
+  last_modified: 2026-12-16 05:03
   status: current
 ---
 
@@ -38,10 +38,6 @@ status: current
   - Completed engineering designs: promote/move to `<%- env("DOCS_INTERNAL_DIR", "docs/internal") %>/references/` as long-term reference documentation.
 
 ## Artifact routing
-
-### Engineering design documents
-
-Read [engineering design rules](references/eng-designs.md) before drafting or hardening technical specs, API/TypeScript contracts, and ambiguity sweeps; use [the engineering design template](assets/eng-designs-template.md) for section and contract structure.
 
 ### Project and issue tickets
 

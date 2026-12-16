@@ -142,9 +142,9 @@ Remediation: define a not-started condition (no run registered within a stated w
 
 Status: open. Confidence: plausible.
 
-`skills/AGENTS.md` and [prompt-writer](skills/agent/prompt-writer/SKILL.md) line 37 cap instruction review at two rounds. `docs-writer/references/tickets.md:42` and `docs-writer/references/eng-designs.md:40` require review until completely clean (retained by I035). `README.md:22` applies both writers to documents containing agent instructions, so tickets written for agents get two conflicting stop rules.
+`skills/AGENTS.md` and [prompt-writer](skills/agent/prompt-writer/SKILL.md) line 37 cap instruction review at two rounds. `docs-writer/references/tickets.md:42` requires review until completely clean (retained by I035). `README.md:22` applies both writers to documents containing agent instructions, so tickets written for agents get two conflicting stop rules.
 
-Remediation: state which rule wins for agent-facing tickets and designs.
+Remediation: state which rule wins for agent-facing tickets.
 
 ## Low
 

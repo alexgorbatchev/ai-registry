@@ -4,7 +4,7 @@ description: Use when designing, implementing, debugging, refactoring, testing, 
 author: alexgorbatchev
 metadata:
   created_on: 2026-10-15 16:55
-  last_modified: 2026-12-16 04:32
+  last_modified: 2026-12-16 05:01
   status: current
 ---
 
@@ -95,7 +95,7 @@ Apply **When to use a ticket** in the `issue-tracker` skill before filing a tick
 
 Keep the tracker repository, projects, and boards private even when the code repository is public. Treat tickets as approved work; do not ask for separate approval to manage or implement them.
 
-If the CLI is missing or authentication fails, report the exact error and the recovery command supported by the CLI or its docs (never invent one). Continue the code work and list untracked work for later recording.
+If the CLI is missing or authentication fails, report the exact error and the recovery command supported by the CLI or its docs (never invent one), and repair it as a failing tool the user owns under the shared due-diligence instructions. Continue the code work meanwhile and record the untracked work once the CLI works.
 
 ## Verify and report
 

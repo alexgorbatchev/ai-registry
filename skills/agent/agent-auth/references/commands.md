@@ -1,6 +1,6 @@
 ---
 created_on: 2026-11-21 07:00
-last_modified: 2026-12-16 06:01
+last_modified: 2026-12-16 06:51
 status: current
 ---
 
@@ -39,10 +39,20 @@ Check `provider list` for installation (`available`) and independent `supports_u
 Use `agent-auth token --url <url>` with exactly one of `--dashboard-token-file <path>` (path to the server's access file) or `--cookie-stdin` (bool, defaults to `false`, read the authenticated Cookie header value to EOF). The URL is a string required unless `AGENT_AUTH_URL` is set. Use a trusted dashboard or hub page URL with the same restrictions as remote commands. A delegated CLI token has no administration rights.
 
 - `agent-auth token list` returns active tokens and available Codex groups with IDs and machine names.
-- `agent-auth token create <name>` takes a unique string name and required `--output <path>` (new file, mode 0600). Optional `--days <days>` (uint16 1–365, default `30`) limits lifetime. Optional `--group <id>` (string) selects a listed Codex group for receive-only access. Omit it for remote control. Returns id, name, expires_at (Unix seconds) and group, never the secret.
+- `agent-auth token create <name>` takes a unique string name and required `--output <path>` (new file, mode 0600). Optional `--days <days>` (uint16 1–365, default `30`) limits lifetime. Optional `--group <id>` (string) selects a listed Codex group for receive-only access. Use `--upgrades` (bool, default false, hub only) instead for upgrade administration. Omit both for remote control. Returns id, name, expires_at (Unix seconds), upgrades and group, never the secret.
 - `agent-auth token revoke <id>` takes a listed token ID string and returns the revoked ID under `revoked`. It leaves local copies untouched.
 
 Use `--json` for schema_version 1 output. Agent text uses one key per line. Human output uses indented JSON.
+
+## Fleet upgrades
+
+Use an upgrade-only bearer and the remote URL and token options below. All return a schema_version 1 plan with latest, checked_at, ready, hub and machines. Machine entries include name, installed, target, status, policy and container.
+
+- `agent-auth remote upgrade status` shows fleet progress. Omit `--machine`.
+- `agent-auth remote upgrade apply` requests the latest verified release for the hub and automatic machines. Optional `--machine <name>` includes a manual machine. Pinned machines stay pinned.
+- `agent-auth remote upgrade policy <policy>` requires `--machine <name>`. Choose `auto` (default, follows hub), `manual` or a stable version string like `2.1.0`. No downgrades.
+
+Only the deployment manager reports signed releases via the page session. The managed-dashboard supervisor sets `AGENT_AUTH_UPGRADE_DIR` to a private absolute coordination directory. Leave it unset on standalone and container dashboards. The supervisor replaces only the executable after a second idle check and restores it if the dashboard cannot reconnect.
 
 ## Remote commands
 
@@ -97,7 +107,6 @@ Use `agent-auth remote --url <url> --token-file <path> [--machine <name>]` befor
 | `--token-file <path>` | path | unset; fresh token per start | `dashboard serve` | Read the token from this file, creating it (`0600`) with a fresh random token when missing, so the token survives restarts |
 | `--home <dir>` | path | unset; inherits native home | `dashboard serve` | Provider home directory for every status check, sign-in, and sign-out the dashboard runs |
 | `--provider-bin <name=path>` | value (`name=path`), repeatable | unset; resolved from `PATH` | `dashboard serve` | Provider executable override for one provider (`codex`, `claude`, `agy`, `remarkable`, `gh`, `twg`, or alias `antigravity`); repeat for each provider |
-
 | `--hub <url>` | value (https URL; http on loopback) | unset | `dashboard serve` | Hub connector address to connect to; requires `--hub-token-file` |
 | `--display-name <name>` | string, 1–80 characters, trimmed, no control characters | enrolled name | `dashboard serve` | Human-readable hub label; requires `--hub`; does not change routing or credentials |
 | `--hub-token-file <path>` | path | unset | `dashboard serve` | This machine's hub token from `dashboard enroll`; requires `--hub` |
@@ -174,4 +183,4 @@ The hub advertises `codex_fleet`. Provider cards indicate `fleet_capable` and `f
 - `AGENT`: `1`, `true`, or `yes` (case-insensitive) enables compact `key:value` agent output and the agent help skill alert.
 - `AGENT_AUTH_RUNTIME_DIR`: overrides the default per-user runtime directory for Unix domain sockets (`0700`).
 
-The hub overview shows compact host cards grouped into Needs attention and Healthy, alphabetized by display name with enrolled name as a tie-breaker. Healthy host summaries show one check beside the name. Online hosts show badges only for providers needing attention. Expand a host for its enabled, installed tools and select a provider name to see account details. Disconnected hosts show unknown current provider states; unavailable provider executables are hidden from host summaries and card lists without making an otherwise healthy host unhealthy. Expand a host for the enrolled name, connection details, provider accounts, and sign-in controls. Display names are optional in hello messages; invalid remote labels are ignored.
+Display names are optional in hello messages; invalid remote labels are ignored.

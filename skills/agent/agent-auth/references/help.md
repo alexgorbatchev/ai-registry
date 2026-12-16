@@ -1,6 +1,6 @@
 ---
 created_on: 2026-11-21 07:00
-last_modified: 2026-11-21 11:22
+last_modified: 2026-12-16 06:01
 status: current
 ---
 
@@ -9,8 +9,23 @@ Use `agent-auth help [COMMAND...]` to query any documented command path. The gen
 - `agent-auth completion help`
 - `agent-auth completion help help`
 - `agent-auth completion help script`
+- `agent-auth dashboard help`
+- `agent-auth dashboard help enroll`
+- `agent-auth dashboard help help`
+- `agent-auth dashboard help hub`
+- `agent-auth dashboard help probe`
+- `agent-auth dashboard help serve`
+- `agent-auth dashboard help status`
+- `agent-auth dashboard help url`
 - `agent-auth help completion`
 - `agent-auth help completion script`
+- `agent-auth help dashboard`
+- `agent-auth help dashboard enroll`
+- `agent-auth help dashboard hub`
+- `agent-auth help dashboard probe`
+- `agent-auth help dashboard serve`
+- `agent-auth help dashboard status`
+- `agent-auth help dashboard url`
 - `agent-auth help help`
 - `agent-auth help provider`
 - `agent-auth help provider list`
@@ -18,6 +33,21 @@ Use `agent-auth help [COMMAND...]` to query any documented command path. The gen
 - `agent-auth help provider logout`
 - `agent-auth help provider status`
 - `agent-auth help provider usage`
+- `agent-auth help token`
+- `agent-auth help token list`
+- `agent-auth help token create`
+- `agent-auth help token revoke`
+- `agent-auth token help`
+- `agent-auth token help list`
+- `agent-auth token help create`
+- `agent-auth token help revoke`
+- `agent-auth token help help`
+- `agent-auth help remote`
+- `agent-auth help remote cancel`
+- `agent-auth help remote login`
+- `agent-auth help remote receive`
+- `agent-auth help remote status`
+- `agent-auth help remote submit`
 - `agent-auth help session`
 - `agent-auth help session cancel`
 - `agent-auth help session list`
@@ -32,6 +62,13 @@ Use `agent-auth help [COMMAND...]` to query any documented command path. The gen
 - `agent-auth provider help logout`
 - `agent-auth provider help status`
 - `agent-auth provider help usage`
+- `agent-auth remote help`
+- `agent-auth remote help cancel`
+- `agent-auth remote help help`
+- `agent-auth remote help login`
+- `agent-auth remote help receive`
+- `agent-auth remote help status`
+- `agent-auth remote help submit`
 - `agent-auth session help`
 - `agent-auth session help cancel`
 - `agent-auth session help help`

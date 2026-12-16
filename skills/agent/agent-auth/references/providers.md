@@ -1,12 +1,40 @@
 ---
 created_on: 2026-11-21 07:00
-last_modified: 2026-11-21 11:22
+last_modified: 2026-12-16 05:03
 status: current
 ---
 
 ## Supported providers
 
+### `twg`
+
+Use the official [Atlassian Teamwork Graph CLI](https://developer.atlassian.com/cloud/twg-cli/getting-started/installation/) (`twg`, tested against 1.6.0). Complete any first-run terms prompt directly with Atlassian. For a first login, set `TWG_SITE` to the site hostname on the target machine. To select an existing profile, set `TWG_PROFILE` to its name or `default`. Leave it unset when no profile exists.
+
+```sh
+export TWG_SITE=example.atlassian.net
+agent-auth provider status twg
+agent-auth provider login twg
+# After approval, replace SESSION_ID with the ID printed by login.
+agent-auth session wait SESSION_ID
+```
+
+Share the activation URL and code with the user. Confirm the code only on `auth.atlassian.com`. The worker declines browser launch in a private terminal and checks `twg whoami` after approval. It reports email or account ID, the requested site as `host` and the requested profile as `profile`. If TWG asks for a site, set `TWG_SITE` and retry. Quotas are unavailable. Each machine keeps its own credentials. To enable hosted access, add `"twg"` to `dashboard.providers` and set the selectors in that machine’s service environment before restarting.
+
+**Signing out removes the selected TWG profile and all its local tokens.** Confirm the target with the user first. With `TWG_SITE` set, choose the profile explicitly from `twg auth profile list` using `TWG_PROFILE` before running `agent-auth provider logout twg`. Without either selector, TWG uses its default profile. Login and logout refuse to change saved credentials while `TWG_TOKEN` or `TWG_OAUTH_ACCESS_TOKEN` is set.
+
+### `gh`
+
+Run `agent-auth provider status gh` for the active account. The result includes `account.host`, `account.login` and `account.auth_method` (GitHub CLI or environment token). Status uses `gh auth status --active --json hosts --no-refresh`. No account means signed out. Invalid credentials, connectivity problems and unsupported CLI versions return errors. Set `GH_HOST` on the target machine to select a host explicitly. Otherwise the sole reported host or `github.com` is used for status. Native configuration, including `GH_CONFIG_DIR`, and token environment variables remain in effect.
+
+Run `agent-auth provider login gh` to start device authorization. Give the user the verification URL and one-time code, then call `agent-auth session wait <id>`. Enter the code on GitHub only. The worker runs `gh auth login --web --skip-ssh-key` without a terminal or Git protocol override and verifies the active account on the challenge host. A controlling environment token must be unset on the target machine before interactive login. The broker never requests a token, switches unrelated accounts or offers usage and logout for this provider.
+
+### `remarkable`
+
+Run `agent-auth provider status remarkable` on the target machine. Missing or rejected credentials give `unauthenticated`. Cloud failures are errors. To pair, run `agent-auth provider login remarkable` (method `pairing`), open [the pairing page](https://my.remarkable.com/device/desktop/connect), and submit the eight-character code via `agent-auth session submit <id> --input-stdin` or the masked dashboard field. **Submitting replaces existing credentials on that machine.** Obtain explicit consent before re-pairing. The native CLI accepts the code only as a process argument, briefly visible to local process inspection. It selects credentials using `REMARKABLE_CONFIG`, its XDG configuration or `~/.rmapi`. The worker verifies cloud access with `remarkable auth status` after pairing. If verification fails, check status before pairing again. Never transfer device tokens between machines. Usage and logout are unsupported.
+
 ### `codex`
+
+For fleet sign-in, the hub uses a fresh, isolated device login per approval. It needs a compatible Codex executable (container version 0.177.3). The hub keeps native refresh credentials and sends short-lived ChatGPT access only to selected signed-out machines or a CLI with that group’s handoff token. Targets must use file storage in their Codex home. A managed login uses the external token format with an empty refresh token. After installation the target checks the account with Codex. Never copy an existing native credential file. Local sign-out or independent replacement stops renewal. A disconnected target can use its current access until expiry.
 - **Default method:** `device` (`chatgptDeviceCode` via `codex app-server --stdio`).
 - **Supported methods:** `device`, `oauth`.
 - **Browser policy:** Never invokes `codex login`; `codex app-server --stdio` never launches a browser.
@@ -18,7 +46,7 @@ status: current
 - **Default method:** `oauth` (`claude auth login`).
 - **Supported methods:** `oauth`.
 - **Browser policy:** Runs with a no-op `BROWSER` executable and `PATH` shims so no browser opens.
-- **`oauth` flow:** Captures the manual authorization URL (`expected_input.kind = "code"`, `required = true`). User pastes `<code>#<state>` back; agent submits it via `session submit <id> --input-stdin`.
+- **`oauth` flow:** Captures the manual authorization URL (`expected_input.kind = "code_or_url"`, `required = true`). User pastes either the full `<code>#<state>` string shown on the authorization page or the full address of that landing page; agent submits it via `session submit <id> --input-stdin`. A landing-page address is converted to `<code>#<state>` from its `code` and `state` query arguments before it reaches Claude Code's stdin. An address whose `state` differs from the session's authorization URL, or that lacks a `code` or `state`, is rejected with `invalid_input` without repeating the input, and the session stays in `awaiting_input` for a corrected submission.
 - **Status / usage / logout:** `claude auth status` (JSON), `provider usage` sends `get_usage` (`skip_behaviors: true`) over `claude -p --input-format stream-json --output-format stream-json --verbose --no-session-persistence --setting-sources ""`, and `claude auth logout`.
 
 ### `agy` (alias: `antigravity`)
@@ -27,12 +55,29 @@ status: current
 - **Supported methods:** `oauth`.
 - **Browser policy:** `agy acp --login` is headless ACP terminal auth; `provider status` and `provider usage` run `agy -p /usage --output-format json` inside the browser-blocking sandbox and immediately terminate the child if unauthenticated prompts appear.
 - **`oauth` flow:** Keeps stdin open, returns the Google OAuth URL (`expected_input.kind = "code_or_url"`, `required = true`). User pastes either the authorization code or the full landing URL (`https://antigravity.google/oauth-callback?...`).
-- **Status / usage / logout:** `agy -p /usage --output-format json` returns normalized `buckets` (`id`, `group`, `label`, `window`, `used_fraction`, `remaining_fraction`, `reset_time`) when authenticated. Non-interactive logout is unsupported (`unsupported_operation`); sign out with `/logout` inside interactive `agy`.
+- **Status / usage / logout:** `agy -p /usage --output-format json` returns normalized `buckets` (`id`, `group`, `label`, `window`, `used_fraction`, `remaining_fraction`, `reset_time`) when authenticated. `provider logout` starts `agy acp`, sends ACP `initialize`, and calls ACP `logout` when the response lists `agentCapabilities.auth.logout`; `agy -p /logout` is refused by agy because it clears stored credentials. An agy whose ACP server lacks `auth.logout` returns `unsupported_operation`, and an ACP error returns `provider_failed`.
 
 ## Output and error contracts
 
+Check `status` first. An authenticated account can have a null `identity`, for example after reMarkable pairing or an Antigravity usage probe. When present, `identity.kind` is `email`, `login` or `account_id` and `identity.value` is the identifier. TWG prefers email and falls back to account ID. The previous `email` and `login` fields remain available.
+
+The session `method` identifies the flow. The account’s `credential_type` is `oauth`, `api_key`, `environment_token`, `stored_token`, `device_pairing` or `unknown`. An Antigravity login reports OAuth, while a later usage probe leaves the type unknown. Treat `auth_method` as a display label. Use `host` for the service, `profile` for the requested TWG profile and `workspace` for the organization or workspace. Earlier TWG responses used `workspace` for the profile.
+
+For `provider_failed`, read the optional `error.reason` before choosing a recovery step. Older workers may omit it and the new account fields.
+
+| Reason | Next step |
+| --- | --- |
+| `access_denied` | Stop and respect the decision. |
+| `code_expired`, `credentials_rejected` | Check status. Request fresh authorization if needed. |
+| `credential_conflict`, `configuration` | Resolve the credential override, locked store or target settings. |
+| `unreachable` | Retry the check later. |
+| `invalid_response`, `launch_failed` | Check the CLI installation and version. |
+| `verification_failed`, `authorization_failed`, `command_failed` | Check status before repeating an operation that could change credentials. |
+
+Only `unreachable` sets `retryable` for these provider failures. A retry flag never authorizes replacing credentials. Compact output uses `identity_kind` (`unknown` if absent), optional `identity`, `credential_type`, optional `profile`, `error_code`, optional `error_reason` and `retryable`.
+
 - All `--json` success outputs include `"schema_version": 1`.
 - `SessionSnapshot` fields: `schema_version`, `session_id`, `provider`, `method`, `status`, `auth_url`, `user_code`, `expected_input`, `account`, `expires_at`, `error`.
-- Failure output in `--json` mode writes `{"schema_version":1,"error":{"code":...,"message":...,"retryable":...,"hint":...}}` to stderr.
+- Failure output in `--json` mode writes `{"schema_version":1,"error":{"code":...,"reason":...,"message":...,"retryable":...,"hint":...}}` to stderr.
 - Home directory paths printed to stdout or stderr are folded to `~` using whole-segment matching.
-- Authorization codes and callback URLs are transmitted only over `0600` Unix domain sockets and are never written to disk or logs.
+- Submit codes and callbacks through stdin. Local workers use private sockets. Remote submissions use the authenticated dashboard API and, for hub requests, the machine connection. Never persist or log submitted values.

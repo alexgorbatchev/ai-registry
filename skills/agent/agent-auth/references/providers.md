@@ -1,10 +1,32 @@
 ---
 created_on: 2026-11-21 07:00
-last_modified: 2026-12-16 05:43
+last_modified: 2026-12-17 07:07
 status: current
 ---
 
 ## Supported providers
+
+### Cloud and developer tools
+
+Run `agent-auth provider status <name>` first. If signed out, use `agent-auth provider login <name>` on that machine. Each tool stores its own credentials. These seven providers support status and sign-in only. Use the native CLI for sign-out.
+
+| Provider | How to finish | What status checks |
+| --- | --- | --- |
+| Google Workspace (`gws`) | Approve access. If the local page fails to load, submit its full callback URL. | `gws auth status` validates the grant. |
+| Google Cloud (`gcloud`) | Submit Google's verification code. | The active CLI account from `gcloud auth list`. Application Default Credentials are separate. |
+| Docker Hub (`docker`) | Enter the device code on Docker Hub and wait. | The username from `docker info` or the configured credential helper's registry list. The Docker engine must be reachable. |
+| npm (`npm`) | Open the web login link and wait. | `npm whoami` against the public npm registry. Private registries are outside this flow. |
+| Vercel (`vercel`) | Check the device code in the browser and wait. | `vercel whoami`. |
+| Amp (`amp`) | Check the device code in the browser and wait. | The selected account in `amp account list --json`. |
+| Fly.io (`fly`) | Submit the one-time code from Fly.io. | `fly auth whoami`. **Signing in clears saved WireGuard peers and other per-login settings.** |
+
+For Google Workspace, configure the OAuth client with `gws auth setup` first. The default request is read-only access to Gmail, Calendar and Drive. Set `AGENT_AUTH_GWS_SCOPES` on the target machine to replace that request with a comma-separated list of Google scope URLs. The native CLI adds its identity scopes. To request the Drive file scope instead of the default service scopes, run
+
+```sh
+AGENT_AUTH_GWS_SCOPES=https://www.googleapis.com/auth/drive.file agent-auth provider login gws
+```
+
+Google Cloud, Docker Hub and Amp report the saved account selection. That does not establish that a remote API still accepts the credential. Check the target account before signing in again. Environment credentials can override saved accounts and block interactive sign-in.
 
 ### `twg`
 
@@ -18,7 +40,7 @@ agent-auth provider login twg
 agent-auth session wait SESSION_ID
 ```
 
-Share the activation URL and code with the user. Confirm the code only on `auth.atlassian.com`. The worker declines browser launch in a private terminal and checks `twg whoami` after approval. It reports email or account ID, the requested site as `host` and the requested profile as `profile`. If TWG asks for a site, set `TWG_SITE` and retry. Quotas are unavailable. Each machine keeps its own credentials. To enable hosted access, add `"twg"` to `dashboard.providers` and set the selectors in that machine’s service environment before restarting.
+Share the activation URL and code with the user. Confirm the code only on `auth.atlassian.com`. The worker declines browser launch in a private terminal and checks `twg whoami` after approval. It reports email or account ID, the requested site as `host` and the requested profile as `profile`. If TWG asks for a site, set `TWG_SITE` and retry. Quotas are unavailable. Each machine keeps its own credentials. To use hosted access, ensure `twg` is installed and listed in `dashboard.providers` and set the selectors in that machine’s service environment before restarting.
 
 **Signing out removes the selected TWG profile and all its local tokens.** Confirm the target with the user first. With `TWG_SITE` set, choose the profile explicitly from `twg auth profile list` using `TWG_PROFILE` before running `agent-auth provider logout twg`. Without either selector, TWG uses its default profile. Login and logout refuse to change saved credentials while `TWG_TOKEN` or `TWG_OAUTH_ACCESS_TOKEN` is set.
 
@@ -53,9 +75,9 @@ For fleet sign-in, the hub uses a fresh, isolated device login per approval. It 
 - **Aliases:** `antigravity` resolves to canonical provider `agy` on all commands (`provider status`, `provider usage`, `provider login`, `provider logout`).
 - **Default method:** `oauth` (`agy acp --login`).
 - **Supported methods:** `oauth`.
-- **Browser policy:** `agy acp --login` is headless ACP terminal auth; `provider status` and `provider usage` run `agy -p /usage --output-format json` inside the browser-blocking sandbox and immediately terminate the child if unauthenticated prompts appear.
+- **Browser policy:** `agy acp --login` is headless ACP terminal auth; `provider status` and `provider usage` run `agy usage --json` inside the browser-blocking sandbox and immediately terminate the child if unauthenticated prompts appear.
 - **`oauth` flow:** Keeps stdin open, returns the Google OAuth URL (`expected_input.kind = "code_or_url"`, `required = true`). User pastes either the authorization code or the full landing URL (`https://antigravity.google/oauth-callback?...`).
-- **Status / usage / logout:** `agy -p /usage --output-format json` returns normalized `buckets` (`id`, `group`, `label`, `window`, `used_fraction`, `remaining_fraction`, `reset_time`) when authenticated. `provider logout` starts `agy acp`, sends ACP `initialize`, and calls ACP `logout` when the response lists `agentCapabilities.auth.logout`; `agy -p /logout` is refused by agy because it clears stored credentials. An agy whose ACP server lacks `auth.logout` returns `unsupported_operation`, and an ACP error returns `provider_failed`.
+- **Status / usage / logout:** `agy usage --json` returns normalized `buckets` (`id`, `group`, `label`, `window`, `used_fraction`, `remaining_fraction`, `reset_time`) when authenticated. `provider logout` starts `agy acp`, sends ACP `initialize`, and calls ACP `logout` when the response lists `agentCapabilities.auth.logout`; `agy -p /logout` is refused by agy because it clears stored credentials. An agy whose ACP server lacks `auth.logout` returns `unsupported_operation`, and an ACP error returns `provider_failed`.
 
 ## Output and error contracts
 

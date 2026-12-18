@@ -4,11 +4,11 @@ description: Use when rapidly iterating on UI polish, spacing, alignment, stylin
 author: alexgorbatchev
 metadata:
   created_on: 2026-12-18 10:55
-  last_modified: 2026-12-18 11:00
+  last_modified: 2026-12-18 11:07
   status: current
 ---
 
-Iterate on visual changes in a tight edit-capture-show loop and hold full test suites, commits, pushes, and deployments until the user signs off on the rendered preview.
+Iterate on visual changes in a tight edit-capture-show loop and hold full test suites, commits, pushes, and deployments until the user signs off on the rendered preview. Take full advantage of available UI design, capture, and visual-validation skills and workflows throughout the loop rather than coupling to a fixed checklist.
 
 ## Fast iteration loop
 
@@ -17,7 +17,7 @@ Repeat until the user approves the rendered result (for example, "lgtm"):
 1. **Make the targeted edit.** Change only what addresses the current visual note, and check sibling surfaces sharing the same component or pattern so the UI stays consistent. Keep edits uncommitted in the working tree during iteration.
 2. **Use the fastest local render path.** Prefer the project's component workbench (such as Storybook) or local dev server with a headless capture script over full test suites or staging/production deploys. Bind a free local port, tear down the capture server on exit, and keep preview captures in scratch storage outside the repository. Run only fast formatting or type checks when needed to render.
 3. **Capture in real user context.** Match the theme (dark or light), display scale (2x), viewport width, and realistic data density from the user's screenshots or active view. When checking alignment across repeated items (grids, calendars, lists, tables), capture the full surrounding container with varied data (mixed digit widths, empty or zero states, stacked rows) rather than an isolated cell.
-4. **Self-inspect before showing.** Open the captured image yourself first. Fix obvious regressions (clipped glyphs or descenders, misaligned columns, unbalanced whitespace, broken contrast) before presenting.
+4. **Validate the UI yourself before showing.** Open and inspect the captured image and run your own UI validation (including any available visual-review, measurement, or screenshot-comparison skills and workflows) before presenting. Fix obvious regressions (clipped glyphs or descenders, misaligned columns, unbalanced whitespace, broken contrast, dead states) before showing the preview to the user.
 5. **Show, never describe.** Embed the rendered screenshot inline in the reply with one concise sentence stating what changed. Never describe a visual adjustment in prose when you can show the rendered image. Note explicitly that commit and deploy are held pending approval.
 
 ## Parallel upstream UI fixes

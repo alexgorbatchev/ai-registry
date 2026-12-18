@@ -1,8 +1,15 @@
 import { quote } from "shell-quote";
-import { type Environment, paneHostsProcess, readProject, type Runner, spawnRunner } from "./herdr";
+// The source and generated hook both sit three levels below the registry root.
+import {
+  type Environment,
+  paneHostsProcess,
+  readProject,
+  type Runner,
+  spawnRunner,
+} from "../../../harnesses/claude-code/hooks/herdr";
 // T3 thread retitling is disabled: it overwrote titles set by hand on every turn.
-// import { resolveT3Session, type T3Session } from "./t3";
-import type { T3Session } from "./t3";
+// import { resolveT3Session, type T3Session } from "../../../harnesses/claude-code/hooks/t3";
+import type { T3Session } from "../../../harnesses/claude-code/hooks/t3";
 
 const RECAP_SOURCE = "recap";
 const RECAP_PLACEHOLDER = "<recap>";

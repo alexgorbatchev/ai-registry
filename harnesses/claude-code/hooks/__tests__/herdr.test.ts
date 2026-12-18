@@ -1,5 +1,15 @@
 import { expect, test } from "bun:test";
-import { projectName, readProject, readWorkspaceLabel, type Runner, spawnRunner, spawnWithStatus } from "../herdr";
+import {
+  paneHostsProcess,
+  projectName,
+  readPaneShellPid,
+  readParentPids,
+  readProject,
+  readWorkspaceLabel,
+  type Runner,
+  spawnRunner,
+  spawnWithStatus,
+} from "../herdr";
 
 const HERDR = { HERDR_WORKSPACE_ID: "w2J", HERDR_BIN_PATH: "/opt/herdr dir/herdr" };
 
@@ -51,4 +61,50 @@ test("returns stdout only for commands that succeed", async () => {
   expect(await spawnRunner(["/bin/sh", "-c", "printf ok"], env)).toBe("ok");
   expect(await spawnRunner(["/bin/sh", "-c", "exit 3"], env)).toBeUndefined();
   expect(await spawnRunner(["/nonexistent/binary"], env)).toBeUndefined();
+});
+
+test("reads the pane shell pid and parses parent pids from ps", async () => {
+  const calls: string[][] = [];
+  const env = { ...HERDR, HERDR_PANE_ID: "w2J:pE" };
+  const runner: Runner = async (argv) => {
+    calls.push(argv);
+    if (argv[0] === "ps") return "  1     0\n100     1\n200   100\n300   200\n";
+    return JSON.stringify({ result: { process_info: { shell_pid: 100 } } });
+  };
+  expect(await readPaneShellPid({}, runner)).toBeUndefined();
+  expect(await readPaneShellPid(env, failingRunner)).toBeUndefined();
+  expect(await readPaneShellPid(env, async () => "not json")).toBeUndefined();
+  expect(
+    await readPaneShellPid(env, async () => JSON.stringify({ result: { process_info: { shell_pid: 0 } } })),
+  ).toBeUndefined();
+  expect(await readPaneShellPid(env, runner)).toBe(100);
+  expect(await readParentPids(env, failingRunner)).toBeUndefined();
+  expect(await readParentPids(env, runner)).toEqual(
+    new Map([
+      [1, 0],
+      [100, 1],
+      [200, 100],
+      [300, 200],
+    ]),
+  );
+  expect(calls).toEqual([
+    ["/opt/herdr dir/herdr", "pane", "process-info", "--pane", "w2J:pE"],
+    ["ps", "-A", "-o", "pid=", "-o", "ppid="],
+  ]);
+});
+
+test("reports whether the Herdr pane hosts the given process", async () => {
+  const env = { ...HERDR, HERDR_PANE_ID: "w2J:pE" };
+  const runner =
+    (shellPid: number | undefined, psOutput: string | undefined): Runner =>
+    async (argv) => {
+      if (argv[0] === "ps") return psOutput;
+      return shellPid === undefined ? undefined : JSON.stringify({ result: { process_info: { shell_pid: shellPid } } });
+    };
+  const tree = "  1     0\n100     1\n200   100\n300   200\n";
+  expect(await paneHostsProcess(env, runner(100, tree), 300)).toBe(true);
+  expect(await paneHostsProcess(env, runner(999, tree), 300)).toBe(false);
+  expect(await paneHostsProcess(env, runner(undefined, tree), 300)).toBe(false);
+  expect(await paneHostsProcess(env, runner(100, undefined), 300)).toBe(false);
+  expect(await paneHostsProcess(env, runner(100, "300 200\n200 300\n"), 300)).toBe(false);
 });

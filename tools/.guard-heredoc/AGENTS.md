@@ -1,5 +1,7 @@
 # Heredoc guard
 
+Disabled. To enable it, rename `tools/.guard-heredoc` to `tools/guard-heredoc`, run `just build`, and apply it with `just bootstrap -y` from the primary checkout.
+
 Blocks shell heredocs in Claude Code and Codex Bash calls and tells the agent to write the content with its file tools (Write or Edit in Claude Code, `apply_patch` in Codex) and pass the file path instead.
 
 ## Parts
@@ -15,4 +17,4 @@ Blocks shell heredocs in Claude Code and Codex Bash calls and tells the agent to
 
 ## Tests
 
-`__tests__/heredocGuard.test.ts` reads the command from both harness files and runs it under every available shell (`/bin/sh`, `bash`, `zsh`, `dash`) against blocked and allowed samples. `just test` in this directory and root `just test` (through `just tools test`) run it; there is no `coverage` recipe because there is no script to measure.
+Root `just tools` skips this directory while it is disabled. Run `just -f tools/.guard-heredoc/justfile check` to run `__tests__/heredocGuard.test.ts`, which reads the command from both harness files and runs it under every available shell (`/bin/sh`, `bash`, `zsh`, `dash`) against blocked and allowed samples; there is no `coverage` recipe because there is no script to measure.

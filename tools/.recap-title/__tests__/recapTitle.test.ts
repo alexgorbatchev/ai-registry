@@ -3,15 +3,15 @@ import { chmod, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "shell-quote";
 import { factory_testDirectory } from "./fixtures";
-import type { Runner } from "../herdr";
+import type { Runner } from "../../../harnesses/claude-code/hooks/herdr";
 import {
   buildHerdrRecapInstruction,
   buildRecapCommand,
   buildT3RecapInstruction,
   runUserPromptSubmit,
-} from "../recapTitle";
+} from "../hooks/recapTitle";
 
-const HOOK = join(import.meta.dir, "..", "recapTitle.ts");
+const HOOK = join(import.meta.dir, "..", "hooks", "recapTitle.ts");
 
 const HERDR = {
   HERDR_PANE_ID: "w2J:pE",

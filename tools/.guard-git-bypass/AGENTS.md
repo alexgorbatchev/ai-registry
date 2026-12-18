@@ -1,5 +1,7 @@
 # Git hook bypass guard
 
+Disabled. To enable it, rename `tools/.guard-git-bypass` to `tools/guard-git-bypass`, run `just build`, and apply it with `just bootstrap -y` from the primary checkout.
+
 A `PreToolUse` hook that blocks Claude Code and Codex Bash calls which would skip the publication checks Git hooks run. A blocked call returns `Blocked: <reason>` to the agent and tells it to fix the finding or ask the user to run the command.
 
 ## Parts
@@ -23,4 +25,4 @@ It recurses into `eval` and `sh`/`bash`/`zsh`/`dash -c` scripts. Heredoc bodies 
 
 ## Tests
 
-`__tests__/guardGitBypass.test.ts` runs with `just test` in this directory and through root `just test` (`just tools test`); `just coverage` gates `hooks/` at 90% of lines and functions. `shell-quote` resolves from the repository root's `node_modules` in the installed copy, so keep it in the root `package.json`.
+Root `just tools` and `just typecheck` skip this directory while it is disabled. Run `just -f tools/.guard-git-bypass/justfile check` to check formatting, lint, and `__tests__/guardGitBypass.test.ts` with the 90% line and function coverage gate over `hooks/`. `shell-quote` resolves from the repository root's `node_modules` in the installed copy, so keep it in the root `package.json`.

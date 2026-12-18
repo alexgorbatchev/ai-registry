@@ -1,0 +1,7 @@
+# Untrusted hooks do not run: approve this one once per machine with /hooks.
+[[hooks.UserPromptSubmit]]
+
+[[hooks.UserPromptSubmit.hooks]]
+type = "command"
+command = 'bun "$HOME/.claude/hooks/recapTitle.ts"'
+timeout = 10

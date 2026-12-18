@@ -1,5 +1,7 @@
 # Agent Pages guard
 
+Disabled. To enable it, rename `tools/.agent-pages` to `tools/agent-pages`, run `just build`, and apply it with `just bootstrap -y` from the primary checkout.
+
 Keeps Claude Code, Codex and Antigravity sessions working through an Agent Pages board: it lists the session's work when the session starts, delivers the owner's answers and comments on each prompt, denies the built-in question tool in favor of the `ask` tool, and keeps a turn open once when a held card has no note since the turn began.
 
 ## Parts
@@ -31,4 +33,4 @@ The entry runs the guard on `SessionStart`, `PreInvocation`, `PreToolUse` matchi
 
 ## Tests
 
-`just check` in this directory checks formatting, lint, and the tests in `__tests__/` with the 90% line and function coverage gate over `hooks/`; root `just check`, `just test` and `just coverage` reach it through `just tools <recipe>`, and root `just typecheck` covers its types. Tests use the registry-cli fixture factories through `__tests__/fixtures.ts` and its command supervisor.
+Root `just tools` and `just typecheck` skip this directory while it is disabled. Run `just -f tools/.agent-pages/justfile check` to check formatting, lint, and the tests in `__tests__/` with the 90% line and function coverage gate over `hooks/`. Tests use the registry-cli fixture factories through `__tests__/fixtures.ts` and its command supervisor.

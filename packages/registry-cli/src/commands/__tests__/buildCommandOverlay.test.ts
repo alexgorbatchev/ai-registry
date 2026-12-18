@@ -217,8 +217,8 @@ describe("buildCommand with overlay", () => {
     const renderedToolHook = {
       hooks: [{ type: "command", command: `tool-hook ${join(toolDir, "harnesses", "claude-code")}` }],
     };
-    expect(liveSettings.hooks.PreToolUse).toEqual([...(publicSettings.hooks.PreToolUse ?? []), renderedToolHook]);
-    expect(liveSettings.hooks.Stop).toEqual(publicSettings.hooks.Stop);
+    expect(liveSettings.hooks.PreToolUse).toEqual([...(publicSettings.hooks?.PreToolUse ?? []), renderedToolHook]);
+    expect(liveSettings.hooks.Stop).toEqual(publicSettings.hooks?.Stop);
     expect(messages).toContain(`🧰 Using tool overlay: ${toolDir}`);
     expect(await Bun.file(join(repoRoot, "harnesses", "claude-code", "settings.json")).json()).toEqual(publicSettings);
   });
@@ -247,7 +247,7 @@ describe("buildCommand with overlay", () => {
     await rename(toolDir, join(toolsDir, ".aerospace-sidebar"));
     registryPaths.tools = listToolOverlays(toolsDir);
     await buildCommand(options);
-    expect((await claudeSettings.json()).hooks.Stop).toBeUndefined();
+    expect((await claudeSettings.json()).hooks?.Stop).toBeUndefined();
     expect(Bun.TOML.parse(await codexSettings.text())).not.toHaveProperty("hooks.Stop");
     expect(existsSync(hookPath)).toBe(false);
     expect(existsSync(helperPath)).toBe(false);

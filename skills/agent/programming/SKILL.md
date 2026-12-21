@@ -56,6 +56,7 @@ Read each reference before working in its domain:
 - [TypeScript testing](references/typescript/testing.md): TypeScript unit/integration tests and fixture rules.
 - [React development and testing](references/typescript/react-development.md): React components, styling ownership, test IDs, and React testing.
 - [Storybook](references/typescript/storybook.md): Storybook setup, story file contracts, browser `play` tests, and `act(...)`/warning debugging.
+- [Password manager forms](references/web/password-manager-forms.md): building or reviewing sign-in, sign-up, set-password, change-password, reset, or one-time-code forms.
 - [Bun React Compiler](references/bun/react-compiler.md): Bun React Compiler bundling/`Bun.serve` plugin or the mandatory `@alexgorbatchev/typescript-ai-policy` React lint/format policy.
 
 ## UI evidence

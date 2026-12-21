@@ -65,7 +65,7 @@ Before changing the corresponding area, read:
 
 ### External assets
 
-Add external skills with `just skills-add 'npx skills add <source> --skill <name>'`; the wrapper supplies `-a openclaw --copy -y` for the canonical destination. Update them with `just skills-update`, not plain upstream commands. Preserve upstream content and author metadata, and commit the affected bundles with `skills-lock.json`. Keep local policy outside third-party bundles and record unresolved upstream findings separately.
+Add external skills with `just skills-add 'npx skills add <source> --skill <name>'`. The wrapper supplies `-a openclaw --copy -y` and moves the staged copy into its registry group. Update one skill with `bun run packages/registry-cli/src/bin/update-vendored-skills.ts <name>` or all with `just skills-update`. Avoid direct upstream commands. Preserve upstream content and author metadata, and commit the affected bundles with `skills-lock.json`. Keep local policy outside third-party bundles and record unresolved upstream findings separately.
 
 ### Privacy and task records
 

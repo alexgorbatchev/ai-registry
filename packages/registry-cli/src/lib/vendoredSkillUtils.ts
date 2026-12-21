@@ -104,36 +104,31 @@ export async function resolveVendoredSkillAuthor(
 }
 
 export async function relocateVendoredSkill(root: string, skillName: string, source?: string): Promise<void> {
-  const flatPath = join(root, "skills", skillName);
-  if (!existsSync(flatPath)) {
-    return;
+  // The Skills CLI has used both project-local layouts for OpenClaw copies.
+  const candidates = [join(root, ".agents", "skills", skillName), join(root, "skills", skillName)].filter((dir) =>
+    existsSync(join(dir, "SKILL.md")),
+  );
+  if (candidates.length !== 1) {
+    throw new Error(`Expected one staged copy of ${skillName}, found ${candidates.length}`);
   }
 
-  const userDir = join(root, "skills", "user", skillName);
-  const isExistingUser = existsSync(userDir);
-
-  const skillFile = join(flatPath, "SKILL.md");
-  let isUserSkill = isExistingUser;
-
-  const skillFileRef = Bun.file(skillFile);
-  if (await skillFileRef.exists()) {
-    let content = await skillFileRef.text();
-    if (content.includes("disable-model-invocation: true")) {
-      isUserSkill = true;
-    }
-    if (isUserSkill) {
-      content = removeDisableModelInvocation(content);
-    }
-    const author = await resolveVendoredSkillAuthor(root, skillName, source);
-    if (author) {
-      content = ensureSkillAuthor(content, author);
-    }
-    await Bun.write(skillFile, content);
+  const [staged] = candidates;
+  const skillFile = join(staged, "SKILL.md");
+  let content = await Bun.file(skillFile).text();
+  const isUserSkill =
+    existsSync(join(root, "skills", "user", skillName)) || content.includes("disable-model-invocation: true");
+  if (isUserSkill) {
+    content = removeDisableModelInvocation(content);
   }
+  const author = await resolveVendoredSkillAuthor(root, skillName, source);
+  if (author) {
+    content = ensureSkillAuthor(content, author);
+  }
+  await Bun.write(skillFile, content);
 
   const targetGroup = isUserSkill ? "user" : "agent";
   const targetDir = join(root, "skills", targetGroup, skillName);
   await mkdir(dirname(targetDir), { recursive: true });
   await rm(targetDir, { recursive: true, force: true });
-  await rename(flatPath, targetDir);
+  await rename(staged, targetDir);
 }

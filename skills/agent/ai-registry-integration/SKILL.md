@@ -4,7 +4,7 @@ description: Use when creating, reviewing, or modifying skills, commands, the sh
 author: alexgorbatchev
 metadata:
   created_on: 2026-04-17 21:08
-  last_modified: 2026-12-16 04:32
+  last_modified: 2026-12-21 09:12
   status: current
 ---
 
@@ -54,7 +54,7 @@ Before changing asset placement, generation, state synchronization/bootstrap, or
 - **Skills:** Follow `skill-writer`, `prompt-writer`, and `<%- skills_dir %>/AGENTS.md`. Keep generic skills free of harness-specific instructions or conditional harness sections (place those under `harnesses/<target>/skills/{agent,user}/<name>/`). Keep base skills self-contained (except project-local `<base-skill>-addendum` deltas per `skill-writer` and Matt Pocock's interdependent user workflows). Register bundled skill packages needed by repo-wide typechecking as root Bun workspaces, exclude installed dependencies/scratch via `.registry-ignore`, and ship a standalone-installable `bun.lock` when instructions install with `--frozen-lockfile`.
 - **Hostname variants:** Keep default `SKILL.md` plus `variants/<hostname>/SKILL.md` (normal frontmatter, same `name` and `author`, exact case-sensitive hostname: leading alphanumeric, only letters/digits/dots/underscores/hyphens). Test via `AI_REGISTRY_HOSTNAME=<host> just build` (absent dir uses default; invalid matching variant fails). Keep shared resources at bundle root; `variants/` is omitted from outputs. Link by generated locations; `file_path`/`file_dir` identify the selected variant. Place private hostnames in the private overlay (replaces entire bundle; private defaults do not inherit public variants). Recover generated edits with matching hostname/overlay; edit include-based variants at source.
 - **Commands:** Place self-contained, user-invokable-only prompts under `commands_dir`. Keep PR-writing and PR-review guidance in `<%- skills_dir %>/agent/github-pr/` (one reference per mode), not a duplicate command. For Codex, include YAML frontmatter with a non-empty `description`: each command emits a native Codex skill with `policy.allow_implicit_invocation: false` in `agents/openai.yaml` (no deprecated `prompts/`), invoked via `$<skill-name>` or `/skills`; explicit `name` is honored, else `command-<filename>` (leading hyphens stripped, repeated hyphens collapsed, lowercase kebab-case, <=64 chars, no skill name collisions).
-- **Vendoring external skills:** Preserve third-party content and `author` metadata; keep local policies in registry-owned guidance and record unresolved upstream findings separately. Keep every `mattpocock`-authored skill under `skills/user/` (move after vendoring if misplaced). Add via `just skills-add 'npx skills add <source> --skill <skill-name>'` (never plain `npx skills add`), update via `just skills-update`, and commit both the bundle and `skills-lock.json`.
+- **Vendoring external skills:** Preserve third-party content and `author` metadata. Keep local policies in registry-owned guidance and record unresolved upstream findings separately. Keep every `mattpocock`-authored skill under `skills/user/` (move after vendoring if misplaced). Follow **External assets** in the root `AGENTS.md` for the registry commands to add a skill, refresh one skill or refresh all skills. Commit both the bundle and `skills-lock.json`.
 
 ## Harness Overrides, Packages, and Build Output
 

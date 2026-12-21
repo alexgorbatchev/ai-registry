@@ -292,11 +292,11 @@ npx skills add https://github.com/shadcn/ui --skill shadcn -a openclaw --copy -y
 
 `just skills-add` parses the raw `npx skills add ...` command, forces the repo-safe vendoring flags behind the scenes, and rebuilds the generated outputs afterward.
 
-Why `-a openclaw` under the hood? The Skills CLI uses `skills/` as OpenClaw's project-local skill directory, so this is the cleanest way to copy an external skill straight into this repo's canonical `skills/` surface.
+The wrapper accepts an OpenClaw copy in `.agents/skills/<name>/` or `skills/<name>/` and moves the entire bundle into its registry group. If neither location contains the skill or both do, the wrapper stops and keeps the installed bundle.
 
 When you vendor or update external skills:
 
-- commit both `skills/<name>/` and `skills-lock.json`
+- commit the bundle in `skills/agent/<name>/` or `skills/user/<name>/` together with `skills-lock.json`
 - use `just skills-update` to refresh all vendored external skills safely
 - use `bun run packages/registry-cli/src/bin/update-vendored-skills.ts <name>` to refresh only one vendored skill
 - run `just build` afterward so generated outputs stay current

@@ -1,4 +1,4 @@
-import { factory_testRoot } from "./fixtures";
+import { factory_testDirectory, factory_testRoot } from "./fixtures";
 import { describe, expect, it } from "bun:test";
 import { mkdir, mkdtemp, rm } from "fs/promises";
 import { join } from "path";
@@ -185,6 +185,33 @@ author: mattpocock
   });
 
   describe("relocateVendoredSkill", () => {
+    it("replaces the installed bundle when the installer writes into .agents/skills", async () => {
+      const root = factory_testDirectory("vendored-refresh");
+      const staged = join(root, ".agents", "skills", "example");
+      const target = join(root, "skills", "agent", "example");
+      await Bun.write(join(target, "SKILL.md"), "Old instructions");
+      await Bun.write(join(staged, "SKILL.md"), "New instructions");
+      await Bun.write(join(staged, "references", "commands.md"), "New commands");
+
+      await relocateVendoredSkill(root, "example", "owner/repo");
+
+      expect(await Bun.file(join(target, "SKILL.md")).text()).toContain("New instructions");
+      expect(await Bun.file(join(target, "references", "commands.md")).text()).toBe("New commands");
+      expect(await Bun.file(join(staged, "SKILL.md")).exists()).toBe(false);
+    });
+
+    it("keeps the installed bundle when there is no unique staged skill", async () => {
+      const root = factory_testDirectory("vendored-incomplete");
+      const target = join(root, "skills", "agent", "example", "SKILL.md");
+      await Bun.write(target, "Installed");
+      await mkdir(join(root, "skills", "example"), { recursive: true });
+      await expect(relocateVendoredSkill(root, "example")).rejects.toThrow("example");
+      await Bun.write(join(root, "skills", "example", "SKILL.md"), "First");
+      await Bun.write(join(root, ".agents", "skills", "example", "SKILL.md"), "Second");
+      await expect(relocateVendoredSkill(root, "example")).rejects.toThrow("example");
+      expect(await Bun.file(target).text()).toBe("Installed");
+    });
+
     it("relocates an agent skill, injects author, and moves to skills/agent", async () => {
       const root = await createTestDirectory();
       try {

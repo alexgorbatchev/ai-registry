@@ -1,10 +1,10 @@
 ---
 name: agent-auth
-description: Use when operating agent-auth for native CLI sign-in to check provider authentication status, inspect normalized usage quotas, or run non-blocking OAuth and device-code sign-in flows for codex, claude, agy (antigravity), reMarkable, GitHub CLI (gh), Atlassian TWG, Google Workspace (gws), Google Cloud (gcloud), Docker Hub, npm, Vercel, Amp and Fly.io. Includes CLI token management, fleet approvals, remote CLI handoff and fleet upgrades.
+description: Use when operating agent-auth for native CLI sign-in to check provider authentication status, inspect normalized usage quotas, or run non-blocking OAuth and device-code sign-in flows for codex, claude, agy (antigravity), reMarkable, GitHub CLI (gh), Atlassian TWG, Google Workspace (gws), Google Cloud (gcloud), Docker Hub, npm, Vercel, Amp, Fly.io and AWS. Includes CLI token management, fleet approvals, remote CLI handoff and fleet upgrades.
 author: alexgorbatchev
 metadata:
   created_on: 2026-11-21 07:00
-  last_modified: 2026-12-17 07:07
+  last_modified: 2026-12-20 18:50
   status: current
 ---
 
@@ -31,14 +31,14 @@ change. `provider list` shows installation (`available`), `supports_usage` and `
 3. Relay `auth_url`, any `user_code` and `expected_input.prompt` to the user.
 4. When `expected_input.required` is `false` and the user pasted nothing (device flows, local
    callback), run `AGENT=1 agent-auth session wait <id> --json`. When the user returned a code or
-   callback URL (`claude`, `agy`, `gcloud`, `fly`, remote `gws` or `codex --method oauth`), run
+   callback URL (`claude`, `agy`, `gcloud`, `fly`, `aws`, remote `gws` or `codex --method oauth`), run
    `printf '%s' "$USER_INPUT" | AGENT=1 agent-auth session submit <id> --input-stdin --json`.
 5. Abandon with `AGENT=1 agent-auth session cancel <id> --json`.
 
 Provider rules:
 
 - `gws`: check the required scopes before login. The default requests read-only Gmail, Calendar and Drive access. See [scope selection](references/providers.md#cloud-and-developer-tools) for custom grants.
-- `gcloud` and `fly`: submit the browser code through stdin. Warn the user that Fly.io resets saved WireGuard peers and per-login settings before approval.
+- `gcloud`, `fly`, and `aws`: submit the browser code through stdin. Warn the user that Fly.io resets saved WireGuard peers and per-login settings before approval.
 - `docker`, `vercel` and `amp`: relay the device link and code, then wait. For `npm`, relay only the web link and wait. Docker Hub and npm use the public registries.
 - `twg`: check the target machine's `TWG_SITE` and `TWG_PROFILE`, relay the activation URL and code,
   then wait. Never request tokens or accept terms for the user. Get explicit approval before sign-out:
@@ -50,7 +50,7 @@ Provider rules:
 
 ## Dashboard and hub
 
-A standalone loopback dashboard discovers installed tools automatically. With `--hub`, `--public-url` or a non-loopback listener, set `dashboard.providers` on each machine before starting the dashboard. An explicit list restricts any dashboard to those tools. An empty list disables all providers.
+A standalone loopback dashboard discovers installed tools automatically. With `--hub`, `--public-url` or a non-loopback listener, set `dashboard.providers` on each machine before starting the dashboard. An explicit list restricts any dashboard to those tools; `["*"]` enables all registered providers (uninstalled CLIs stay hidden). An empty list disables all providers.
 
 ```toml
 # ~/.config/agent-auth/config.toml, or --config <path>
@@ -77,7 +77,14 @@ check: `agent-auth dashboard probe http://127.0.0.1:<connect port>/health`.
 ## Fleet sign-in and CLI handoff
 
 For a shared Codex account, use **Sign in** on a signed-out machine in the hub and review the checked
-targets before approving the device code (uncheck **Sign in across fleet** for one machine). An
+targets before approving the device code (uncheck **Sign in across fleet** for one machine). For
+portable static-token CLIs (`amp`, `docker`, `fly`, `gh`, `npm`, `vercel`), sign in on one host and
+use **Sync to fleet…** to copy credentials in memory to selected targets and verify each host. For
+rotating-token CLIs (`aws`, `claude`), use **Lease to fleet…** to push short-lived access
+credentials from a signed-in source host with automatic background renewal (targets never receive
+refresh tokens, and local login or sign-out overrides the lease). For per-device CLIs (`agy`,
+`gcloud`, `gws`, `remarkable`, `twg`), click the provider column header and use **Sign in remaining**
+to step through signed-out hosts sequentially. An
 independent sign-in on a machine replaces its managed access.
 
 Manage CLI tokens with `agent-auth --json token --dashboard-token-file FILE list` (the dashboard
@@ -92,6 +99,10 @@ permission, `agent-auth remote --machine NAME status PROVIDER` continues a brows
 machine on a standalone dashboard). With a Receive Codex permission,
 `agent-auth remote receive --follow` installs fleet Codex access on a signed-out terminal.
 Use a separate hub token created with `--upgrades` for `agent-auth remote upgrade status`, `apply` and per-machine `policy`. Check the plan before and after requesting a rollout.
+
+## MCP server
+
+Run `agent-auth mcp serve` to expose all local provider, session, dashboard status, CLI token, remote control, Codex receive handoff, fleet upgrade, and fleet approval/sync capabilities over MCP stdio (default) or Streamable HTTP (`--listen <addr:port>` on `POST /mcp` and `GET /health` with `--auth token` / `--mcp-token-file` / `AGENT_AUTH_MCP_TOKEN_FILE`) without shelling out to CLI commands. Pass optional `--url` (`AGENT_AUTH_URL`), `--token-file` (`AGENT_AUTH_TOKEN_FILE`), `--dashboard-token-file` (`AGENT_AUTH_DASHBOARD_TOKEN_FILE`), `--home`, and repeatable `--provider-bin <name=path>` flags to set defaults for tool calls. Submitted codes, callback URLs, cookies, and token secrets are never logged or returned in MCP responses.
 
 ## Exit codes
 

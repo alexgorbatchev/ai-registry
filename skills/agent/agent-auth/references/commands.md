@@ -1,6 +1,6 @@
 ---
 created_on: 2026-11-21 07:00
-last_modified: 2026-12-17 07:07
+last_modified: 2026-12-20 18:50
 status: current
 ---
 
@@ -10,7 +10,7 @@ Check `provider list` for installation (`available`) and independent `supports_u
 
 - `agent-auth`: root command; prints help when no subcommand is given.
 - `agent-auth provider`: provider command group.
-- `agent-auth provider list`: list supported providers (`codex`, `claude`, `agy` with alias `antigravity`, `remarkable`, `gh`, `twg`, `gws`, `gcloud`, `docker`, `npm`, `vercel`, `amp`, `fly`), their default and supported methods, usage and logout support, and whether each binary is on `PATH`.
+- `agent-auth provider list`: list supported providers (`codex`, `claude`, `agy` with alias `antigravity`, `remarkable`, `gh`, `twg`, `gws`, `gcloud`, `docker`, `npm`, `vercel`, `amp`, `fly`, `aws`), their default and supported methods, usage and logout support, and whether each binary is on `PATH`.
 - `agent-auth provider status [name]`: inspect authentication status for one provider or all installed providers when `[name]` is omitted.
 - `agent-auth provider usage [name]`: fetch normalized usage and rate-limit quota buckets (`used_fraction`, `remaining_fraction`, `reset_time`) for one provider or all installed providers when `[name]` is omitted.
 - `agent-auth provider login <name>`: launch a detached per-session worker, wait for the provider auth URL (and optional user code), print the session snapshot, and exit immediately.
@@ -29,6 +29,8 @@ Check `provider list` for installation (`available`) and independent `supports_u
 - `agent-auth dashboard probe <url>`: `GET` an `http://` address and exit `0` on a 2xx answer, for container health checks (`agent-auth dashboard probe http://127.0.0.1:7881/health`). Any other answer exits `1` (`protocol_error`, `timeout`, or `io_error`); an `https://` address exits `2`.
 - `agent-auth dashboard status`: report `running` or `stopped` with listen address, public URL, auth mode, pid, start time, and the hub URL when started with `--hub`. Never prints the token. Removes a stale state file whose pid is gone.
 - `agent-auth dashboard url`: print `<public-url or http://listen>/#token=<token>` (`<base>/` with `--auth none`). Exits `1` with `dashboard_not_running` when no dashboard is running.
+- `agent-auth mcp`: MCP server command group.
+- `agent-auth mcp serve`: run the Model Context Protocol (MCP) JSON-RPC 2.0 server over stdio (default) or Streamable HTTP (`--listen <addr:port>` serving `POST /mcp`, `DELETE /mcp`, and `GET /health` with bearer token auth). Exposes 27 structured tools (`provider_*`, `session_*`, `dashboard_status`, `token_*`, `remote_*`, `fleet_*`, `read_skill_doc`) with home-folded JSON outputs, strict URL validation, and zero secret echo.
 - `agent-auth completion`: shell completion command group.
 - `agent-auth completion script <shell>`: print a completion script for `<shell>` (`bash`, `zsh`, `fish`, or `powershell`).
 - `agent-auth skill`: print the offline Skills CLI install command and canonical skill URL identically in human and agent modes. Accepts no positional arguments or command-specific flags.
@@ -106,7 +108,7 @@ Use `agent-auth remote --url <url> --token-file <path> [--machine <name>]` befor
 | `--auth <mode>` | string | `token` | `dashboard serve` | `token` requires the access token; `none` allows every request and is refused unless `--listen` is loopback |
 | `--token-file <path>` | path | unset; fresh token per start | `dashboard serve` | Read the token from this file, creating it (`0600`) with a fresh random token when missing, so the token survives restarts |
 | `--home <dir>` | path | unset; inherits native home | `dashboard serve` | Provider home directory for every status check, sign-in, and sign-out the dashboard runs |
-| `--provider-bin <name=path>` | value (`name=path`), repeatable | unset; resolved from `PATH` | `dashboard serve` | Provider executable override for one provider (`codex`, `claude`, `agy`, `remarkable`, `gh`, `twg`, `gws`, `gcloud`, `docker`, `npm`, `vercel`, `amp`, `fly`, or alias `antigravity`); repeat for each provider |
+| `--provider-bin <name=path>` | value (`name=path`), repeatable | unset; resolved from `PATH` | `dashboard serve` | Provider executable override for one provider (`codex`, `claude`, `agy`, `remarkable`, `gh`, `twg`, `gws`, `gcloud`, `docker`, `npm`, `vercel`, `amp`, `fly`, `aws`, or alias `antigravity`); repeat for each provider |
 | `--hub <url>` | value (https URL; http on loopback) | unset | `dashboard serve` | Hub connector address to connect to; requires `--hub-token-file` |
 | `--display-name <name>` | string, 1–80 characters, trimmed, no control characters | enrolled name | `dashboard serve` | Human-readable hub label; requires `--hub`; does not change routing or credentials |
 | `--hub-token-file <path>` | path | unset | `dashboard serve` | This machine's hub token from `dashboard enroll`; requires `--hub` |
@@ -126,7 +128,7 @@ Use `agent-auth remote --url <url> --token-file <path> [--machine <name>]` befor
 
 ## Dashboard API
 
-A standalone loopback dashboard discovers installed tools automatically. With `--hub`, `--public-url` or a non-loopback listener, set `dashboard.providers` on each machine before starting the dashboard. An explicit list restricts any dashboard to those tools. An empty list disables all providers. Names accept aliases and duplicates resolve to one card in registry order. A missing explicit file, unknown provider or invalid configuration stops startup. Neither `--provider-bin` nor `--home` changes the selection. Disabled providers are never checked, watched or advertised. Machine and hub requests for them return `404 unsupported_provider`, and their sessions return `404 session_not_found`. Local CLI commands ignore this policy.
+A standalone loopback dashboard discovers installed tools automatically. With `--hub`, `--public-url` or a non-loopback listener, set `dashboard.providers` on each machine before starting the dashboard. An explicit list restricts any dashboard to those tools; `["*"]` enables all registered providers (uninstalled CLIs stay hidden). An empty list disables all providers. Names accept aliases and duplicates resolve to one card in registry order. A missing explicit file, unknown provider or invalid configuration stops startup. Neither `--provider-bin` nor `--home` changes the selection. Disabled providers are never checked, watched or advertised. Machine and hub requests for them return `404 unsupported_provider`, and their sessions return `404 session_not_found`. Local CLI commands ignore this policy.
 
 All JSON bodies carry `schema_version: 1` and reuse `ProviderDescriptor`, `ProviderStatusReport`, `SessionSnapshot`, and `ErrorDetail`. Errors return a non-2xx status with `{"schema_version":1,"error":{code,message,retryable,hint,reason?}}`. See the [shared account and error fields](providers.md#output-and-error-contracts) for status and session responses.
 
@@ -136,7 +138,7 @@ All JSON bodies carry `schema_version: 1` and reuse `ProviderDescriptor`, `Provi
 - `POST /api/access` `{"token":"..."}`: exchanges the token for an `HttpOnly`, `SameSite=Strict` cookie (`204`); wrong token `401 dashboard_unauthorized`. With `--auth none` always `204`.
 - Every other `/api/*` request without a valid cookie: `401 dashboard_unauthorized`.
 - Every `POST` needs `Content-Type: application/json` and, when an `Origin` header is present, an origin equal to `http://<listen>` or the `--public-url` origin; otherwise `403 dashboard_forbidden_origin`.
-- `GET /api/dashboard`: `{"schema_version":1,"dashboard":{"version","auth","started_at"},"providers":[ProviderCard...]}` for enabled providers in registry order (`codex`, `claude`, `agy`, `remarkable`, `gh`, `twg`, `gws`, `gcloud`, `docker`, `npm`, `vercel`, `amp`, `fly`).
+- `GET /api/dashboard`: `{"schema_version":1,"dashboard":{"version","auth","started_at"},"providers":[ProviderCard...]}` for enabled providers in registry order (`codex`, `claude`, `agy`, `remarkable`, `gh`, `twg`, `gws`, `gcloud`, `docker`, `npm`, `vercel`, `amp`, `fly`, `aws`).
 - `ProviderCard`: `{"schema_version":1,"descriptor":ProviderDescriptor,"check":{"state":"idle"|"checking","checked_at":RFC3339|null,"report":ProviderStatusReport|null},"session":SessionSnapshot|null,"logout":{"state":"idle"|"running","error":ErrorDetail|null}}`. `session` is the newest non-terminal sign-in for the provider from any client, else the last terminal one until dismissed.
 - `POST /api/providers/{id}/check` `{}`: `202 ProviderCard`; coalesces onto an in-flight check. When `descriptor.available` is `false`, no probe runs and any stale check state is cleared.
 - `POST /api/check` `{}`: `202 {"schema_version":1,"providers":[ProviderCard...]}`; checks every enabled, available provider concurrently and skips uninstalled binaries.
@@ -167,7 +169,30 @@ Browser authorization controls token administration on both page listeners. `GET
 
 Only `/api/cli/` bypasses the proxy identity header. It requires `Authorization: Bearer <CLI token>` even with a cookie or `--auth none`. Forward that prefix to the page listener. Control tokens allow GET of `dashboard` or `hub` under this prefix and POST of `providers/{id}/login`, `sessions/{id}/submit` or `sessions/{id}/cancel` with the normal JSON bodies. Prefix hub actions with `machines/{name}/`. A handoff token allows only `POST /api/cli/codex` with `{}`, returning the selected group and its current access credential. Never record that response. Revoking the token prevents new grants. Current access lasts until expiry.
 
-The hub advertises `codex_fleet`. Provider cards indicate `fleet_capable` and `fleet_managed`. From the browser, `POST /api/fleet/codex` with `{"machines":["workstation"]}` starts device approval for eligible signed-out machines. Poll `GET /api/fleet/{id}` for status, challenge and per-machine results. `POST /api/fleet/{id}/cancel` cancels pending approval. The private link delivers a `codex_grant` with a request ID, group and temporary access in `grant`, and a `renew` flag. Never log frames. Enrollment changes invalidate membership. Keep the hub runtime directory private and persistent across restarts. Groups end when no enrolled machine remains managed.
+The hub advertises `codex_fleet`. Provider cards indicate `fleet_capable`, `fleet_managed`, and `sync_mode` (`none`, `portable`, `lease`). From the browser, `POST /api/fleet/codex` with `{"machines":["workstation"]}` starts device approval for eligible signed-out machines. Poll `GET /api/fleet/{id}` for status, challenge and per-machine results. `POST /api/fleet/{id}/cancel` cancels pending approval. `POST /api/fleet/sync` with `{"provider":"gh","source":"host-a","targets":["host-b"]}` exports credentials from `source` over the private WebSocket (`export_credential`) and imports + verifies them on each online target (`import_credential`) without persisting secrets on the hub; for `lease` providers (`aws`, `claude`), the hub persists only group membership (`leases/<id>.json`) to renew short-lived access credentials from `source` before expiry until a target replaces or signs out locally. The private link delivers a `codex_grant` with a request ID, group and temporary access in `grant`, and a `renew` flag. Never log frames. Enrollment changes invalidate membership. Keep the hub runtime directory private and persistent across restarts. Groups end when no enrolled machine remains managed.
+
+## MCP server flags
+
+| Flag | Type | Default | Commands | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `--listen <addr:port>` | value (socket address) | unset (stdio) | `mcp serve` | Serve Streamable HTTP MCP on `POST /mcp` and `GET /health` instead of stdio |
+| `--auth <mode>` | string | `token` | `mcp serve` | Access control for `--listen` (`token` or `none`; `none` requires loopback) |
+| `--mcp-token-file <path>` | path | unset (`AGENT_AUTH_MCP_TOKEN_FILE`, or fresh random token) | `mcp serve` | Bearer token file for `--listen`, created (`0600`) when missing |
+| `--url <url>` | value (http or https URL) | unset (`AGENT_AUTH_URL`) | `mcp serve` | Default dashboard or hub base URL for remote, token, and fleet tools |
+| `--token-file <path>` | path | unset (`AGENT_AUTH_TOKEN_FILE`) | `mcp serve` | Default scoped CLI token file for remote tools |
+| `--dashboard-token-file <path>` | path | unset (`AGENT_AUTH_DASHBOARD_TOKEN_FILE`) | `mcp serve` | Default dashboard or hub administrator token file for token and fleet tools |
+| `--trusted-user <header=value>` | value (`header=value`) | unset (`AGENT_AUTH_TRUSTED_USER`) | `mcp serve` | Trusted proxy user header for `--auth none` hubs on a private network |
+| `--allow-insecure-http` | bool | `false` | `mcp serve` | Allow plain `http://` `--url` for private internal networks |
+| `--home <dir>` | path | unset; inherits native home | `mcp serve` | Default provider home directory override for local provider tools |
+| `--provider-bin <name=path>` | value (`name=path`), repeatable | unset; resolved from `PATH` | `mcp serve` | Default provider executable override for local provider tools |
+
+MCP tools exposed by `agent-auth mcp serve`:
+- Local providers: `provider_list`, `provider_status`, `provider_usage`, `provider_login`, `provider_logout`.
+- Local sessions & dashboard: `session_list`, `session_status`, `session_wait`, `session_submit`, `session_cancel`, `dashboard_status`.
+- CLI token administration: `token_list`, `token_create` (writes secret atomically to a new `0600` file, returns metadata only), `token_revoke`.
+- Remote control, handoff, and fleet upgrades: `remote_status`, `remote_login`, `remote_submit`, `remote_cancel`, `remote_receive`, `remote_upgrade_status`, `remote_upgrade_apply`, `remote_upgrade_policy`.
+- Fleet approvals and sync/leasing: `fleet_codex_start`, `fleet_codex_status`, `fleet_codex_cancel`, `fleet_sync`.
+- Embedded skill docs: `read_skill_doc`.
 
 ## Completion flags
 
@@ -184,5 +209,8 @@ The hub advertises `codex_fleet`. Provider cards indicate `fleet_capable` and `f
 
 - `AGENT`: `1`, `true`, or `yes` (case-insensitive) enables compact `key:value` agent output and the agent help skill alert.
 - `AGENT_AUTH_RUNTIME_DIR`: overrides the default per-user runtime directory for Unix domain sockets (`0700`).
+- `AGENT_AUTH_DASHBOARD_TOKEN_FILE`: default dashboard or hub administrator access token file for `agent-auth mcp serve`.
+- `AGENT_AUTH_MCP_TOKEN_FILE`: bearer token file for `agent-auth mcp serve --listen` (falls back to `AGENT_AUTH_MCP_TOKEN` when unset).
+- `AGENT_AUTH_TRUSTED_USER`: trusted proxy user header (`HEADER=VALUE`) for `agent-auth mcp serve` against `--auth none --trusted-user-header` hubs.
 
 Display names are optional in hello messages; invalid remote labels are ignored.

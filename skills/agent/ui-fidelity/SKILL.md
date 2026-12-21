@@ -41,7 +41,7 @@ Use typography and placement to communicate reading order. Give an item’s iden
 
 Give destinations stable names and show which destination is active. A tab changes the displayed view and remains selected until navigation changes it. A command performs work. Moving between tabs, opening a detail pane, or dismissing a dialog should preserve useful context in the originating view. For example, open a result halfway down a filtered list, inspect it, and return. The same query, result, and scroll position should be available if the item still exists.
 
-In a web app, make addressable destinations work on direct entry, reload, and browser Back or Forward. Restore only the state appropriate to that destination and account. In a native app, exercise the equivalent Back or Up path and its keyboard gesture. If a navigation step can lose a draft, make its save or discard behavior clear before the work is lost.
+In a web app, make addressable destinations work on direct entry, reload, and browser Back or Forward. Preserve and restore scroll position across every screen on browser Back and Forward—including inside custom scroll containers (such as app-shell scroll viewports) and after asynchronous content loads—while resetting scroll to the top on new forward navigations unless an explicit anchor or target moment is requested. Restore only the state appropriate to that destination and account. In a native app, exercise the equivalent Back or Up path and its keyboard gesture. If a navigation step can lose a draft, make its save or discard behavior clear before the work is lost.
 
 ## Choose and align controls
 

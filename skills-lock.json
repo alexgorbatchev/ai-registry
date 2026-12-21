@@ -1,8 +1,8 @@
 {
   "skills": {
     "agent-auth": {
-      "commit": "9d698fcf6faf436f29bb66781ab4360a91b609a1",
-      "computedHash": "30e9dab60fba3d449b909b0edfe79d04c33c1cd81231bb0959d2e6f7adf48789",
+      "commit": "6fb028ab1f5d7bf6da2cc46e50e2af4d52f5fb01",
+      "computedHash": "d36a32143d3c8a96e9b3cc9a52b0f06bae44f152492c862b107b765932e80987",
       "installMode": "copy",
       "skillPath": "skills/agent-auth/SKILL.md",
       "source": "alexgorbatchev/agent-auth-cli",

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)
-scratch_root=${REGISTRY_TEST_TMPDIR:-"$repo_root/.tmp"}
+# Default to the system temp directory: a checkout-local path makes Unix socket paths
+# (such as Chromium's SingletonSocket) exceed the 108-byte limit.
+scratch_root=${REGISTRY_TEST_TMPDIR:-${TMPDIR:-/tmp}}
 created_parent=0
 if [[ ! -d "$scratch_root" ]]; then created_parent=1; fi
 mkdir -p "$scratch_root"

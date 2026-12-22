@@ -1,8 +1,8 @@
 import { factory_testRoot } from "./fixtures";
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "fs/promises";
-import { homedir } from "os";
-import { delimiter, join, relative } from "path";
+import * as os from "os";
+import { basename, delimiter, dirname, join, relative } from "path";
 
 import {
   getRegistryPaths,
@@ -53,10 +53,15 @@ describe("getRegistryPaths", () => {
   });
 
   it("resolves overlay with tilde (~) expansion", () => {
-    const relativeToHome = tempDir.slice(homedir().length).replace(/^[/\\]+/, "");
-    process.env.AI_REGISTRY_OVERLAY = `~/${relativeToHome}`;
-    const paths = getRegistryPaths();
-    expect(paths.overlays).toEqual([tempDir]);
+    // Fixtures live in the system temp directory, so point the home directory at their parent.
+    const homedirSpy = spyOn(os, "homedir").mockReturnValue(dirname(tempDir));
+    try {
+      process.env.AI_REGISTRY_OVERLAY = `~/${basename(tempDir)}`;
+      const paths = getRegistryPaths();
+      expect(paths.overlays).toEqual([tempDir]);
+    } finally {
+      homedirSpy.mockRestore();
+    }
   });
 
   it("warns and skips a missing path while preserving a relative overlay", () => {
@@ -72,8 +77,8 @@ describe("getRegistryPaths", () => {
   });
 
   it("resolves path with home correctly", () => {
-    expect(resolvePathWithHome("~/foo/bar", "/some/root")).toBe(join(homedir(), "foo", "bar"));
-    expect(resolvePathWithHome("~", "/some/root")).toBe(homedir());
+    expect(resolvePathWithHome("~/foo/bar", "/some/root")).toBe(join(os.homedir(), "foo", "bar"));
+    expect(resolvePathWithHome("~", "/some/root")).toBe(os.homedir());
     expect(resolvePathWithHome("/absolute/path", "/some/root")).toBe("/absolute/path");
     expect(resolvePathWithHome("relative/path", "/some/root")).toBe(join("/some/root", "relative", "path"));
   });
@@ -113,7 +118,7 @@ describe("listToolOverlays", () => {
 
     expect(listToolOverlays(toolsDir)).toEqual([join(toolsDir, "installed"), join(toolsDir, "plain")]);
     expect(logSpy).toHaveBeenCalledWith(
-      `⏭️ Skipping tool overlay ${join(toolsDir, "missing")}: ${join(homedir(), ".no-such-tool-xyz", "hook")} does not exist on this machine`,
+      `⏭️ Skipping tool overlay ${join(toolsDir, "missing")}: ${join(os.homedir(), ".no-such-tool-xyz", "hook")} does not exist on this machine`,
     );
     logSpy.mockRestore();
     await rm(toolsDir, { recursive: true, force: true });
@@ -206,7 +211,9 @@ describe("resolveToolPath", () => {
     expect(resolveToolPath("${TOOL_PATH_TEST_HOME:-~/.host}/config", "/tool")).toBe("/srv/host/config");
     expect(resolveToolPath("${TOOL_PATH_TEST_HOME}/config", "/tool")).toBe("/srv/host/config");
     process.env.TOOL_PATH_TEST_HOME = " ";
-    expect(resolveToolPath("${TOOL_PATH_TEST_HOME:-~/.host}/config", "/tool")).toBe(join(homedir(), ".host", "config"));
+    expect(resolveToolPath("${TOOL_PATH_TEST_HOME:-~/.host}/config", "/tool")).toBe(
+      join(os.homedir(), ".host", "config"),
+    );
     delete process.env.TOOL_PATH_TEST_HOME;
     expect(resolveToolPath("${TOOL_PATH_TEST_HOME:-}config", "/tool")).toBe("/tool/config");
   });

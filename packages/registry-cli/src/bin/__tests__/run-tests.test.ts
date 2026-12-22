@@ -41,6 +41,21 @@ test("owned fixture", async () => {
 });
 
 describe("test command cleanup", () => {
+  it("defaults scratch to the system temp directory so socket paths stay short", async () => {
+    const parent = factory_testDirectory("runner-default");
+    const env: Record<string, string | undefined> = { ...process.env, TMPDIR: parent };
+    delete env.REGISTRY_TEST_TMPDIR;
+    const result = Bun.spawnSync(["bash", runner, "bash", "-c", 'printf "%s" "$TMPDIR"'], {
+      env,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toStartWith(`${parent}/test-run.`);
+    expect(await readdir(parent)).toEqual([]);
+  });
+
   it.each([0, 7, 124])("removes scratch and preserves command status %d", async (status) => {
     const parent = factory_testDirectory("runner-status");
     await Bun.write(join(parent, "existing"), "preserved");

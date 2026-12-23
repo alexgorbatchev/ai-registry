@@ -523,7 +523,7 @@ function unreachableLine(error: UnavailableError, consequence: string): string {
 }
 
 const DENY_REASON =
-  "Blocked: the owner answers on Agent Pages, not in this session. Publish this as one decision, evidence first, with the agent-pages ask tool; it subscribes this session to the answer, which wait returns.";
+  "Blocked: the owner answers on Agent Pages, not in this session. Ask each question separately with the agent-pages ask tool; it subscribes this session to the answer, which wait returns.";
 
 /** Claude Code and Codex output: nothing when there is nothing to say. */
 function formatClaudeCode(hookEventName: string, outcome: GuardOutcome): string {

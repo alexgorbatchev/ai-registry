@@ -52,8 +52,10 @@ Verify installed behavior against [Bun environment variables](https://bun.sh/doc
 Use **Oxlint**, **Oxfmt**, and **ts-unused** in every Bun project as `package.json` `devDependencies`:
 
 ```sh
-bun add -D oxlint oxfmt ts-unused
+bun add -D oxlint oxfmt "ts-unused@github:alexgorbatchev/ts-unused#<sha>"
 ```
+
+Install the owner's packages (`@alexgorbatchev/*` and `ts-unused`) from GitHub by full commit SHA, not by npm version. For a repository with a `package` branch, use a commit of that branch, because its source commits contain no build output: `git ls-remote https://github.com/alexgorbatchev/<repo> refs/heads/package` prints the newest one. Keep an npm version only for a package whose repository is private.
 
 Commit `package.json` and `bun.lock`, and run `bun install` on setup. Invoke installed binaries with `bun run <tool>` inside recipes; do not use `bun x`, `bunx`, or `--no-install` for these tasks.
 

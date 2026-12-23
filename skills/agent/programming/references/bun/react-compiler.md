@@ -61,8 +61,12 @@ export default reactCompilerPlugin;
 Every React project must use **`@alexgorbatchev/typescript-ai-policy`** through its shared Oxfmt and Oxlint config factories; installing the dependency alone does not enable the policy. Read the [package README](https://github.com/alexgorbatchev/typescript-ai-policy#readme) and installed peer dependencies before configuring it.
 
 ```bash
-bun add -D @alexgorbatchev/typescript-ai-policy oxlint oxfmt ts-unused
+bun add -D oxlint oxfmt \
+  "@alexgorbatchev/typescript-ai-policy@github:alexgorbatchev/typescript-ai-policy#<sha>" \
+  "ts-unused@github:alexgorbatchev/ts-unused#<sha>"
 ```
+
+Find each SHA as described in [Linting & Formatting](runtime.md#linting--formatting).
 
 Record these in `package.json` `devDependencies`, commit the lockfile, and keep compatible TypeScript and `@types/bun` dependencies installed.
 

@@ -10,7 +10,7 @@
     "harnesses/claude-code/hooks"
   ],
   "dependencies": {
-    "@alexgorbatchev/dedent-string": "^1.0.1",
+    "@alexgorbatchev/dedent-string": "github:alexgorbatchev/dedent-string#ce3246fa8b9735089dd4b59578bee4508019cfe3",
     "@alexgorbatchev/template-resolver": "workspace:*",
     "@types/ignore-walk": "^4.0.3",
     "globby": "^16.2.0",

@@ -13,7 +13,7 @@
     "air-update-vendored-skills": "./src/bin/update-vendored-skills.ts"
   },
   "dependencies": {
-    "@alexgorbatchev/dedent-string": "^1.0.1",
+    "@alexgorbatchev/dedent-string": "github:alexgorbatchev/dedent-string#ce3246fa8b9735089dd4b59578bee4508019cfe3",
     "@alexgorbatchev/template-resolver": "workspace:*",
     "@decimalturn/toml-patch": "^3.3.1",
     "@types/ignore-walk": "^4.0.3",
@@ -26,7 +26,7 @@
     "@types/bun": "^1.3.13",
     "oxfmt": "^0.76.0",
     "oxlint": "^1.91.0",
-    "ts-unused": "5.0.2",
+    "ts-unused": "github:alexgorbatchev/ts-unused#014dbdaab477317559db126babf891a22e75daaf",
     "typescript": "7.1.0-beta"
   }
 }

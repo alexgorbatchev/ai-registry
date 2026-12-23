@@ -9,7 +9,11 @@ const cards = new Map();
 
 document.title = title + " · " + app.name;
 document.querySelector("h1").textContent = title;
-byId("intro").textContent = intro;
+// Set the sample request apart from the sentence around it.
+for (const part of intro.split(/(“[^”]*”)/)) {
+  const isQuote = part.startsWith("“");
+  byId("intro").append(isQuote ? Object.assign(document.createElement("em"), { textContent: part }) : part);
+}
 byId("entries").style.setProperty("--ratio", size.width / size.height);
 byId("app").href = app.href;
 byId("app").querySelector("span").textContent = app.name;
@@ -102,6 +106,9 @@ reduced.addEventListener("change", () => player.all(!reduced.matches));
 function filter(code = "", query = "") {
   group.value = code;
   search.value = query;
+  for (const button of byId("groups").children) {
+    button.setAttribute("aria-pressed", String(button.value === code));
+  }
   let count = 0;
   for (const [entry, card] of cards) {
     card.hidden = !matches(entry, query, code);
@@ -124,8 +131,15 @@ function change(code, query) {
   filter(code, query);
 }
 
-group.add(new Option("All " + entries.length, ""));
-for (const [code, name] of Object.entries(groups)) group.add(new Option(name, code));
+// Tabs on a wide window, a menu on a narrow one.
+for (const [code, name] of Object.entries({ "": "All " + entries.length, ...groups })) {
+  group.add(new Option(name, code));
+  const button = document.createElement("button");
+  button.value = code;
+  button.textContent = name;
+  button.onclick = () => change(code, search.value);
+  byId("groups").append(button);
+}
 search.oninput = () => change(group.value, search.value);
 group.onchange = () => change(group.value, search.value);
 byId("clear").onclick = () => {

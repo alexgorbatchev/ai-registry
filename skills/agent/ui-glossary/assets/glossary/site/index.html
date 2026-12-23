@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta id="light-bar" name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
+    <meta id="light-bar" name="theme-color" content="#f8f7f3" media="(prefers-color-scheme: light)" />
     <meta id="dark-bar" name="theme-color" content="#151518" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="data:," />
     <title>Interface glossary</title>
@@ -48,11 +48,14 @@
           </button>
         </div>
       </div>
-      <h1></h1>
-      <p id="intro"></p>
+      <div class="intro">
+        <h1></h1>
+        <p id="intro"></p>
+      </div>
     </header>
     <main>
       <div class="toolbar">
+        <div id="groups" role="group" aria-label="Filter by group"></div>
         <select id="group" aria-label="Filter by group" autocomplete="off"></select>
         <label class="search">
           <svg aria-hidden="true"><use href="#magnify" /></svg>

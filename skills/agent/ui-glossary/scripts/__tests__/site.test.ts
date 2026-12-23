@@ -55,7 +55,9 @@ test("lists, searches, filters and links to entries", async () => {
   expect(await page.locator("#results").textContent()).toBe("No entries match this search.");
   await page.click("#clear");
   expect(await page.locator("article:visible").count()).toBe(3);
-  await page.selectOption("#group", "M");
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await page.click("#groups button:has-text('Motion')");
+  expect(await page.locator("#groups [aria-pressed=true]").textContent()).toBe("Motion");
   expect(await page.locator("#results").textContent()).toBe("2 entries");
   await page.close();
 
@@ -102,7 +104,7 @@ test("follows the system theme until another one is chosen", async () => {
   const page = await open("", { colorScheme: "dark" });
   expect(await page.evaluate(background)).toBe("rgb(21, 21, 24)");
   await page.emulateMedia({ colorScheme: "light" });
-  expect(await page.evaluate(background)).toBe("rgb(250, 250, 250)");
+  expect(await page.evaluate(background)).toBe("rgb(248, 247, 243)");
   await page.selectOption("#theme", "dark");
   await page.reload();
   expect(await page.evaluate(background)).toBe("rgb(21, 21, 24)");

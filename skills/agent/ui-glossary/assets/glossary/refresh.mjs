@@ -8,7 +8,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { difference, listMedia, moves, probe } from "./media.mjs";
-import { launch, record } from "./record.mjs";
+import { launch, record, renderScenes } from "./record.mjs";
 
 const help = `Photograph the application again and replace the glossary media that changed.
 
@@ -62,8 +62,15 @@ function audit({ config, glossary }) {
       continue;
     }
     if (Boolean(clip) !== Boolean(capture.seconds)) report("`clip` and `seconds` disagree");
-    if (!capture.produce && !capture.target) report("needs `target` or `produce`");
-    if (capture.seconds && !capture.produce && Boolean(capture.act) === Boolean(capture.frame)) {
+    const { scene, produce } = capture;
+    if (scene) {
+      const [runner, name] = scene.split("/");
+      if (!config.scenes?.[runner] || !name)
+        report(`scene ${scene} doesn't start with the name of a command in \`scenes\``);
+    } else if (!produce && !capture.target) {
+      report("needs `target`, `scene` or `produce`");
+    }
+    if (capture.seconds && !produce && !scene && Boolean(capture.act) === Boolean(capture.frame)) {
       report("a clip needs either `act` or `frame`");
     }
     const sources = [capture.source ?? []].flat();
@@ -178,13 +185,16 @@ async function compare(code, { config, media }, directory) {
 
 async function capture(codes, project, { jobs, directory }) {
   const { config, glossary } = project;
-  const usesPage = codes.some((code) => !config.captures[code].produce);
+  const usesPage = codes.some((code) => !config.captures[code].produce && !config.captures[code].scene);
+  const scenes = await renderScenes(codes, { config, directory }).catch((error) => {
+    throw new SetupError(error.message);
+  });
   const stop = usesPage ? await serve(config) : async () => {};
   const outcomes = new Map();
   let browser;
   const work = async (code) => {
     try {
-      await record(code, { browser, config, size: glossary.size, directory });
+      await record(code, { browser, scenes, config, size: glossary.size, directory });
       outcomes.set(code, await compare(code, project, directory));
     } catch (error) {
       outcomes.set(code, { error });

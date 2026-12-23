@@ -7,6 +7,9 @@ export default {
   // The project. `serve` runs here and `source` paths start here.
   root: new URL("..", import.meta.url),
 
+  // Commands that render the named scenes of a native application, for captures with `scene`.
+  // scenes: { desktop: ["just", "screenshots"] },
+
   // Media files hold this many pixels for each pixel of `size` in site/entries.js.
   scale: 2,
 

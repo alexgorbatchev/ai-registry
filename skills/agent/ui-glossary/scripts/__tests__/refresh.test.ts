@@ -61,11 +61,11 @@ test("says why a picture can't be used", async () => {
   shop.edit("app.html", "</style>", "#bar { animation: x 1s infinite } @keyframes x { to { left: 0 } }</style>");
   shop.edit("glossary/captures.mjs", "20 + 100 * t", "20");
   shop.edit("app.html", "#bar { animation", "#unused { animation");
-  shop.edit("glossary/captures.mjs", 'target: "#filters"', 'target: "body", padding: 900');
+  shop.edit("glossary/captures.mjs", 'target: "#filters"', 'target: "#filters", viewport: { width: 150, height: 300 }');
   shop.edit("glossary/captures.mjs", "waitForTimeout(400)", "waitForTimeout(4000)");
   const { status, output } = await shop.refresh();
   expect(status).toBe(1);
-  expect(output).toMatch(/P01 {2}failed {3}The target needs .* pixels of the window/);
+  expect(output).toMatch(/P01 {2}failed {3}The target is 200×80, larger than its window/);
   expect(output).toMatch(/M01 {2}failed {3}`act` was still running after 2 seconds/);
   expect(output).toMatch(/M02 {2}failed {3}Nothing moves in this clip/);
 });

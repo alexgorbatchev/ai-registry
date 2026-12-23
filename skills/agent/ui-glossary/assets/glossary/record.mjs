@@ -1,7 +1,7 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { writeClip, writePoster, writeStill } from "./media.mjs";
+import { run, writeClip, writePoster, writeStill } from "./media.mjs";
 
 /** Open Chromium with whichever Playwright package the project has installed. */
 export async function launch(options = {}) {
@@ -19,17 +19,19 @@ export async function launch(options = {}) {
 }
 
 /**
- * The part of the window to photograph: the usual frame centred on the target,
- * or a larger one of the same shape when the target doesn't fit.
+ * The part of a window to show: the usual frame centred on the target, or a larger one of the
+ * same shape when the target doesn't fit. Never more than the window, which may be a phone's.
  */
 export function region(box, size, viewport, padding = 16) {
-  const aspect = size.width / size.height;
-  const width = Math.max(size.width, box.width + 2 * padding, (box.height + 2 * padding) * aspect);
-  const height = width / aspect;
-  if (width > viewport.width || height > viewport.height) {
-    const needed = `${Math.ceil(width)}×${Math.ceil(height)}`;
-    throw new Error(`The target needs ${needed} pixels of the window. Raise \`viewport\` or pick a smaller target.`);
+  if (box.width > viewport.width || box.height > viewport.height) {
+    const needed = `${Math.ceil(box.width)}×${Math.ceil(box.height)}`;
+    throw new Error(`The target is ${needed}, larger than its window. Raise \`viewport\` or pick a smaller target.`);
   }
+  const aspect = size.width / size.height;
+  const room = Math.min(size.width, viewport.width);
+  const wanted = Math.max(room, box.width + 2 * padding, (box.height + 2 * padding) * aspect);
+  const width = Math.min(wanted, viewport.width);
+  const height = Math.min(Math.max(width / aspect, box.height + 2 * padding), viewport.height);
   const clamp = (value, limit) => Math.min(Math.max(value, 0), limit);
   return {
     x: clamp(box.x + box.width / 2 - width / 2, viewport.width - width),
@@ -39,18 +41,10 @@ export function region(box, size, viewport, padding = 16) {
   };
 }
 
-// Dim everything but the target. The top layer covers dialogs and menus too.
-function spotlight(target) {
-  return target.evaluate((element) => {
-    const { x, y, width, height } = element.getBoundingClientRect();
-    const shade = document.createElement("div");
-    shade.popover = "manual";
-    shade.style.cssText =
-      "all: initial; position: fixed; border-radius: 6px; outline: 3px solid #4da3ff; pointer-events: none; box-shadow: 0 0 0 9999px rgb(0 0 0 / 45%);" +
-      `left: ${x - 4}px; top: ${y - 4}px; width: ${width + 8}px; height: ${height + 8}px;`;
-    document.body.append(shade);
-    shade.showPopover();
-  });
+/** A box of the window in pixels of a picture that starts at `origin`. */
+function place(box, origin, scale) {
+  const [x, y] = [Math.round((box.x - origin.x) * scale), Math.round((box.y - origin.y) * scale)];
+  return { x, y, width: Math.round(box.width * scale), height: Math.round(box.height * scale) };
 }
 
 // Wait for fonts, images and entrance animations by comparing pictures.
@@ -103,15 +97,16 @@ async function* draw(page, target, { frame, seconds }, fps, options) {
   }
 }
 
-async function encode({ still, ...clip }, code, { config, size, directory }) {
+async function encode({ still, crop, spotlight, ...clip }, code, { config, size, directory }) {
   const { fps, scale, captures } = config;
   const { background, seconds, poster: at = 0.75, quality = config.quality } = captures[code];
-  const picture = { pixels: { width: size.width * scale, height: size.height * scale }, background, quality };
+  const pixels = { width: size.width * scale, height: size.height * scale };
+  const picture = { pixels, crop, spotlight, background, quality };
   const poster = join(directory, `${code}.webp`);
   if (!seconds) return writeStill(still, poster, picture);
   const movie = join(directory, `${code}.webm`);
   await writeClip(clip, movie, { ...picture, fps });
-  await writePoster(movie, poster, { ...picture, at, seconds, fps });
+  await writePoster(movie, poster, { pixels, quality, at, seconds, fps });
 }
 
 async function photograph(code, job) {
@@ -144,10 +139,10 @@ async function photograph(code, job) {
     // Late images would otherwise pop in after the picture looks settled. Pages that keep polling
     // never go quiet, so don't wait for long.
     await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
-    const clip = region(await target.boundingBox(), size, viewport, capture.padding);
-    if (capture.spotlight) await spotlight(target);
+    const box = await target.boundingBox();
+    const clip = region(box, size, viewport, capture.padding);
     const moving = { clip, animations: "allow", caret: "initial" };
-    const result = {};
+    const result = { spotlight: capture.spotlight && place(box, clip, config.scale) };
     if (!capture.seconds) {
       result.still = join(directory, `${code}.png`);
       await writeFile(result.still, await settled(page, { clip, animations: "disabled" }));
@@ -164,9 +159,59 @@ async function photograph(code, job) {
   }
 }
 
+/**
+ * Render the scenes of native applications, one run for each command in `config.scenes`.
+ * Returns what `gpui-screenshots` reports about each picture, keyed by `runner/scene`.
+ */
+export async function renderScenes(codes, { config, directory }) {
+  const wanted = new Map();
+  for (const code of codes) {
+    const { scene } = config.captures[code];
+    if (!scene) continue;
+    const [runner, name] = scene.split("/");
+    wanted.set(runner, (wanted.get(runner) ?? new Set()).add(name));
+  }
+  const scenes = new Map();
+  for (const [runner, names] of wanted) {
+    const [command, ...args] = config.scenes[runner];
+    const output = await mkdtemp(join(directory, `${runner}-`));
+    const frames = join(output, "frames");
+    console.error(`Rendering ${names.size} ${runner} scene(s). The first run also compiles the application.`);
+    await run(command, [...args, "capture", output, ...names, "--manifest"], {
+      cwd: config.root,
+      env: { ...process.env, GLOSSARY_FRAMES: frames, GLOSSARY_FPS: String(config.fps) },
+    });
+    for (const picture of JSON.parse(await readFile(join(output, "manifest.json"), "utf8"))) {
+      scenes.set(`${runner}/${picture.name}`, { ...picture, frames: join(frames, picture.name) });
+    }
+  }
+  return scenes;
+}
+
+async function useScene(code, job) {
+  const { scene, target, padding, spotlight, seconds } = job.config.captures[code];
+  const { path, scale, logical_width: width, logical_height: height, frames } = job.scenes.get(scene);
+  const result = { still: path };
+  if (target) {
+    const shown = region(target, job.size, { width, height }, padding);
+    result.crop = place(shown, { x: 0, y: 0 }, scale);
+    result.spotlight = spotlight && place(target, shown, scale);
+  }
+  if (seconds) {
+    const names = (await readdir(frames).catch(() => [])).filter((name) => name.endsWith(".png")).sort();
+    if (!names.length) throw new Error(`The scene saved no pictures in $GLOSSARY_FRAMES/${scene.split("/")[1]}`);
+    const shots = names.map((name, i) => ({ at: (i * seconds) / names.length, picture: join(frames, name) }));
+    result.frames = (async function* () {
+      for (const file of resample(shots, seconds, job.config.fps)) yield await readFile(file);
+    })();
+  }
+  return encode(result, code, job);
+}
+
 /** Write CODE.webp, and CODE.webm for a clip, into `job.directory`. */
 export async function record(code, job) {
-  const { produce } = job.config.captures[code];
+  const { produce, scene } = job.config.captures[code];
+  if (scene) return useScene(code, job);
   if (!produce) return photograph(code, job);
   const path = await produce(await mkdtemp(join(job.directory, `${code}-`)));
   return encode({ still: path, source: path }, code, job);

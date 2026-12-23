@@ -5,7 +5,7 @@
 ## Requirements
 
 - Node 22 or newer, and `ffmpeg` with `ffprobe` on `PATH`, built with `libwebp` and `libvpx-vp9`.
-- Playwright and its Chromium for web pages. The script uses the project's own `playwright`, `@playwright/test`, or `playwright-core`. In a project without one, add it as a development dependency at the version the owner's other projects pin. In a project without JavaScript, put it in `glossary/package.json` and ignore `glossary/node_modules/`.
+- Playwright and its Chromium, for web pages only. The script uses the project's own `playwright`, `@playwright/test`, or `playwright-core`. In a project without one, add it as a development dependency at the version the owner's other projects pin. In a project without JavaScript, put it in `glossary/package.json` and ignore `glossary/node_modules/`.
 - Keep `"type": "module"` in `glossary/package.json`; the site and scripts need it when the project itself uses CommonJS.
 
 ## Fields of a capture
@@ -45,9 +45,50 @@ For a clip, set `seconds` in the capture and `clip: true` in the entry, and give
 - Freeze what changes between runs: `page.clock.setFixedTime` for dates, fixed seeds for generated content, and stubs for remote images and counters.
 - A still is taken once two consecutive pictures match. If it never settles, find what moves and stop it in `prepare`, or record a clip.
 
+## GPUI applications
+
+Desktop and mobile applications built with GPUI are photographed through their headless scenes, which need no desktop session, phone, or browser. A scene is a named, seeded state of the real interface, rendered by the `gpui-screenshots` library.
+
+1. Look for an existing scene command, such as a `screenshots` recipe that accepts `list` and `capture`. Without one, add the library following the owner's GPUI guidance, and give each window or screen its own scene built from the application's real views and made-up data.
+2. Name each command in `scenes`. An application with a desktop and a mobile interface has one for each; keep both in one glossary, with a group per platform when their parts differ.
+3. Give each capture a `scene`, written as `command/scene`. It replaces `path`, `prepare`, `viewport`, `frame`, and `act`. All scenes of one command are rendered in a single run.
+
+```js
+scenes: {
+  desktop: ["just", "gui", "screenshots"],
+  phone: ["just", "mobile", "screenshots"],
+},
+captures: {
+  D01: { source: "gui/src/sidebar.rs", scene: "desktop/overview", target: { x: 0, y: 40, width: 220, height: 600 } },
+  M01: { source: "mobile/src/host.rs", scene: "phone/host" },
+},
+```
+
+- `target` is a box in the logical pixels of the window. Without one, the picture shows the whole window. `padding`, `spotlight`, and `background` work as for web pages. Look at the full scene first (`capture <directory> <scene>`) and measure the box there; its `--manifest` gives the size and scale. A layout change can move the part out of its box without any error, so check these pictures after every layout change.
+- Render mobile scenes at the logical size of a phone, with its density and safe areas. A whole phone screen becomes small in a landscape frame, so aim at a part for anything with text that must be read.
+- For a clip, add a separate scene whose step saves its own frames when `GLOSSARY_FRAMES` is set:
+
+  ```rust
+  if let Ok(frames) = std::env::var("GLOSSARY_FRAMES") {
+      let frames = std::path::Path::new(&frames).join("menu-opens"); // the scene's name
+      std::fs::create_dir_all(&frames)?;
+      for frame in 0..60 {
+          // Change the state here.
+          driver.advance(Duration::from_millis(50)); // 1000 / GLOSSARY_FPS
+          driver.settle()?;
+          let handle = driver.handle();
+          let picture = driver.cx().capture_screenshot(handle)?;
+          picture.save(frames.join(format!("{frame:04}.png")))?;
+      }
+  }
+  ```
+
+  The frames are spread over `seconds`, so save `seconds × fps` of them for natural speed. An animation that reads the real clock ignores the driver's; set its progress from the frame number instead.
+- Headless scenes show no system bars, on-screen keyboard, or native dialogs. When one of those is the subject, photograph a device or emulator holding demo data with `produce`.
+
 ## Other sources
 
-`produce(directory)` replaces `path`, `target`, `prepare`, `frame`, and `act`. It writes a PNG, or a movie when `seconds` is set, into the given empty directory with the platform's own tool, and returns its path. The script fits it into the frame, converts it, and compares it. Use the project's existing way to render a scene without a desktop session; do not photograph the user's screen.
+`produce(directory)` covers terminals, other native toolkits, and real devices. It replaces `path`, `target`, `prepare`, `frame`, and `act`. It writes a PNG, or a movie when `seconds` is set, into the given empty directory with the platform's own tool, and returns its path. The script fits it into the frame, converts it, and compares it. Use the project's existing way to render a scene without a desktop session; do not photograph the user's screen.
 
 ```js
 T01: {

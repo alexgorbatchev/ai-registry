@@ -6,8 +6,8 @@ const clipFormat = ["-c:v", "libvpx-vp9", "-crf", "30", "-b:v", "0", "-row-mt", 
 const visible = 16; // least change of a colour channel, out of 255, that counts
 
 /** Run a command and return its output. `input` is an iterable of buffers. */
-export async function run(command, args, input) {
-  const child = spawn(command, args, { stdio: [input ? "pipe" : "ignore", "pipe", "pipe"] });
+export async function run(command, args, { input, ...options } = {}) {
+  const child = spawn(command, args, { ...options, stdio: [input ? "pipe" : "ignore", "pipe", "pipe"] });
   const output = [];
   let errors = "";
   child.stdout.on("data", (data) => output.push(data));
@@ -39,25 +39,38 @@ export async function run(command, args, input) {
   return Buffer.concat(output);
 }
 
-const ffmpeg = (args, input) => run("ffmpeg", ["-v", "error", "-y", ...args], input);
+const ffmpeg = (args, input) => run("ffmpeg", ["-v", "error", "-y", ...args], { input });
 
-function fit({ width, height }, background = "black") {
-  return (
-    `scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,` +
-    `pad=${width}:${height}:-1:-1:color=${background}`
-  );
+/** Crop a picture, dim everything but the spotlit part, and fit the rest into the frame. */
+function filters({ pixels: { width, height }, crop, spotlight, background = "black@0" }) {
+  const steps = [];
+  if (crop) steps.push(`crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}`);
+  if (spotlight) {
+    const { x, y } = spotlight;
+    const [right, bottom] = [x + spotlight.width, y + spotlight.height];
+    const shade = (...box) => `drawbox=${box.join(":")}:black@0.45:fill`;
+    // A height or width of 0 would mean all of it, so leave those boxes out.
+    if (y > 0) steps.push(shade(0, 0, "iw", y));
+    steps.push(shade(0, bottom, "iw", "ih"));
+    if (x > 0) steps.push(shade(0, y, x, spotlight.height));
+    steps.push(shade(right, y, "iw", spotlight.height));
+    steps.push(`drawbox=${x - 6}:${y - 6}:${spotlight.width + 12}:${spotlight.height + 12}:0x4da3ff:6`);
+  }
+  steps.push(`scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos`, "format=rgba");
+  steps.push(`pad=${width}:${height}:-1:-1:color=${background}`);
+  return steps.join(",");
 }
 
 /** Write a picture as WebP. Without `quality` it is lossless, which keeps interface text sharp. */
-export async function writeStill(source, target, { pixels, background, quality }) {
+export async function writeStill(source, target, { quality, ...picture }) {
   const format = quality === undefined ? ["-lossless", "1"] : ["-quality", String(quality)];
-  await ffmpeg(["-i", source, "-frames:v", "1", "-vf", fit(pixels, background), "-c:v", "libwebp", ...format, target]);
+  await ffmpeg(["-i", source, "-frames:v", "1", "-vf", filters(picture), "-c:v", "libwebp", ...format, target]);
 }
 
 /** Encode PNG frames, or a finished movie at `source`, as a silent VP9 clip. */
-export async function writeClip({ frames, source }, target, { pixels, background, fps }) {
+export async function writeClip({ frames, source }, target, { fps, background = "black", ...picture }) {
   const input = source ? ["-i", source] : ["-f", "image2pipe", "-framerate", String(fps), "-c:v", "png", "-i", "-"];
-  const filter = `${fit(pixels, background)},fps=${fps}`;
+  const filter = `${filters({ ...picture, background })},fps=${fps}`;
   const plain = ["-fflags", "+bitexact", "-flags:v", "+bitexact"]; // Leave out random identifiers.
   await ffmpeg([...input, "-an", "-vf", filter, ...clipFormat, ...plain, target], frames);
 }

@@ -1,0 +1,19 @@
+// How to photograph each entry of site/entries.js. `node refresh.mjs --help` lists the commands.
+export default {
+  url: process.env.GLOSSARY_URL ?? "http://localhost:3000",
+  // Started when nothing answers at `url`, and stopped afterwards.
+  // serve: ["npm", "run", "dev"],
+
+  // The project. `serve` runs here and `source` paths start here.
+  root: new URL("..", import.meta.url),
+
+  // Media files hold this many pixels for each pixel of `size` in site/entries.js.
+  scale: 2,
+
+  // Runs once per capture, before its page opens: sign in, seed data, stub requests, fix the clock.
+  // async setup(page) {},
+
+  captures: {
+    P01: { source: "src/components/Example.tsx", path: "/", target: "#example" },
+  },
+};

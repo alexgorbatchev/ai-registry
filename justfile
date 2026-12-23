@@ -6,6 +6,7 @@ mod claude-code-hooks 'harnesses/claude-code/hooks/justfile'
 mod ux-flow-redesign 'skills/agent/ux-flow-redesign/justfile'
 mod ux-flow-implementation 'skills/agent/ux-flow-implementation/justfile'
 mod cpu-mem-debugging 'skills/agent/cpu-mem-debugging/justfile'
+mod ui-glossary 'skills/agent/ui-glossary/justfile'
 
 # List available commands
 default:
@@ -84,6 +85,7 @@ test:
     just ux-flow-redesign test
     just ux-flow-implementation test
     just cpu-mem-debugging test
+    just ui-glossary test
     just tools test
 
 # Apply formatting in every package
@@ -96,6 +98,7 @@ fmt:
     just ux-flow-redesign fmt
     just ux-flow-implementation fmt
     just cpu-mem-debugging fmt
+    just ui-glossary fmt
     just tools fmt
 
 # Apply lint fixes and formatting in every package
@@ -108,6 +111,7 @@ fix:
     just ux-flow-redesign fix
     just ux-flow-implementation fix
     just cpu-mem-debugging fix
+    just ui-glossary fix
     just tools fix
 
 # Validate without modifying source files
@@ -120,6 +124,7 @@ check: typecheck
     just ux-flow-redesign check
     just ux-flow-implementation check
     just cpu-mem-debugging check
+    just ui-glossary check
     just tools check
 
 # Validate this repository's .cronrc

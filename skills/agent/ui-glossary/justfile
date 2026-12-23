@@ -1,0 +1,36 @@
+# Development recipes for the glossary template bundled with this skill. Generated skill copies omit this file
+# and the tests (see .registry-ignore). Formatting and lint reuse the registry-cli package's tools and settings.
+tools := "../../../packages/registry-cli/node_modules/.bin"
+settings := "../../../packages/registry-cli"
+sources := "assets/glossary scripts"
+
+# Tests drive Chromium and ffmpeg; the timeout only catches hung tests.
+test_timeout := "180000"
+
+# Install the headless Chromium used by the tests
+setup:
+    bun ../../../node_modules/playwright-core/cli.js install --only-shell chromium
+
+# Apply formatting
+fmt:
+    {{ tools }}/oxfmt -c {{ settings }}/.oxfmtrc.json {{ sources }}
+
+# Fail on unformatted files without rewriting them
+fmt-check:
+    {{ tools }}/oxfmt -c {{ settings }}/.oxfmtrc.json --check {{ sources }}
+
+# Lint
+lint:
+    {{ tools }}/oxlint -c {{ settings }}/.oxlintrc.json --deny-warnings {{ sources }}
+
+# Apply lint fixes and formatting
+fix:
+    {{ tools }}/oxlint -c {{ settings }}/.oxlintrc.json --fix {{ sources }}
+    {{ tools }}/oxfmt -c {{ settings }}/.oxfmtrc.json {{ sources }}
+
+# Run the template's tests; needs ffmpeg and Node
+test: setup
+    bash ../../../packages/registry-cli/src/bin/run-tests.sh bun test --parallel=3 --timeout={{ test_timeout }} scripts/__tests__
+
+# Validate without modifying source files
+check: fmt-check lint test

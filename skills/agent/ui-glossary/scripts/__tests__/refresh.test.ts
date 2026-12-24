@@ -97,13 +97,13 @@ test("waits for late images and dims what surrounds a spotlit part", async () =>
   expect(corner).toBeLessThan(150);
 });
 
-test("records an interaction again when it ran late", async () => {
+test.each([900, 3000])("records an interaction again when it ran %d ms late", async (delay) => {
   const shop = await factory_shop();
   shop.edit("glossary/captures.mjs", "export default {", 'import { rmSync } from "node:fs";\nexport default {');
   shop.edit(
     "glossary/captures.mjs",
     "await page.waitForTimeout(400);",
-    `try { rmSync("late"); await page.waitForTimeout(900); } catch {} await page.waitForTimeout(400);`,
+    `try { rmSync("late"); await page.waitForTimeout(${delay}); } catch {} await page.waitForTimeout(400);`,
   );
   expect((await shop.refresh("M01")).status).toBe(0);
   writeFileSync(join(shop.root, "late"), "");

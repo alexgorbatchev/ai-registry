@@ -193,19 +193,19 @@ async function capture(codes, project, { jobs, directory }) {
   const outcomes = new Map();
   let browser;
   const work = async (code) => {
-    try {
-      // On a busy machine an interaction can start late or stutter. Only a change that shows in
-      // every recording comes from the application.
-      let attempts = config.captures[code].act ? 3 : 1;
-      let outcome;
-      do {
+    // On a busy machine an interaction can start late, stutter or run over its time. Only a
+    // failure or change that every recording has comes from the application.
+    let attempts = config.captures[code].act ? 3 : 1;
+    let outcome;
+    do {
+      try {
         await record(code, { browser, scenes, config, size: glossary.size, directory });
         outcome = await compare(code, project, directory);
-      } while (--attempts && outcome.isChanged && outcome.change !== Infinity);
-      outcomes.set(code, outcome);
-    } catch (error) {
-      outcomes.set(code, { error });
-    }
+      } catch (error) {
+        outcome = { error };
+      }
+    } while (--attempts && (outcome.error || outcome.isChanged) && outcome.change !== Infinity);
+    outcomes.set(code, outcome);
   };
   try {
     if (usesPage) browser = await launch(config.launch);

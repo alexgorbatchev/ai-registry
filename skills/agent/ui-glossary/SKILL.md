@@ -4,7 +4,7 @@ description: Use when creating, extending, or refreshing a visual glossary of a 
 author: alexgorbatchev
 metadata:
   created_on: 2026-12-23 14:10
-  last_modified: 2026-12-23 14:50
+  last_modified: 2026-12-23 15:55
   status: current
 ---
 
@@ -18,7 +18,7 @@ Run only the parts the request needs: refreshing or adding one entry does not re
 2. Take the inventory under **Choose entries**. Settle names and scope yourself and report them. Ask only when the application has conflicting names in use.
 3. Copy the contents of [assets/glossary](assets/glossary) to `<project>/glossary/`, or to the location the project's layout calls for. The project owns the copy: it must work without this skill. Set `root` in `captures.mjs` if the directory is not directly under the project root.
 4. Read [captures](references/captures.md) before writing `captures.mjs`, choosing dependencies, or capturing anything that is not a web page, such as a GPUI desktop or mobile application.
-5. Write `site/entries.js` and `captures.mjs`, replacing the example entry. Keep the template's layout and type; it is a finished design. When the application has its own visual identity, change only the colors and the title font at the top of `site/glossary.css`, and give both themes a value. If the application has a natural place for the page, build it there with the application's own components and keep `entries.js`, the captures, and the refresh command.
+5. Write `site/entries.js` and `captures.mjs`, replacing the example entry. Title the page in title case: “<Application> Glossary”. Keep the template's layout and type; it is a finished design. When the application has its own visual identity, change only the colors and the title font at the top of `site/glossary.css`, and give both themes a value. If the application has a natural place for the page, build it there with the application's own components and keep `entries.js`, the captures, and the refresh command.
 6. Run `node glossary/refresh.mjs`, then follow **Review and deliver**.
 7. Expose the refresh and offline check as project tasks, such as `just glossary` and `just glossary-check`, and add the offline check to the project's normal checks. Link to the page from the application's help or settings when it has one. Serve `glossary/site/` like the project's other static files; its modules need HTTP and don't load from `file://`.
 8. When the project has a `devhost.toml`, or `devhost` is installed and the project has no other way to serve the page, load the `devhost` skill and add the glossary as its own service: static serving of `glossary/site`, with its own `host`. A native application may need a new manifest that holds only this service. Apply the manifest, then open the page at the address devhost reports.

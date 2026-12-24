@@ -65,6 +65,10 @@ captures: {
 ```
 
 - `target` is a box in the logical pixels of the window. Without one, the picture shows the whole window. `padding`, `spotlight`, and `background` work as for web pages. Look at the full scene first (`capture <directory> <scene>`) and measure the box there; its `--manifest` gives the size and scale. A layout change can move the part out of its box without any error, so check these pictures after every layout change.
+- A wide window shrinks a wide part until its text is unreadable. Add the same scene in the narrowest window the application supports, and photograph the part there.
+- Scenes of one run often share fixtures, so a scene that adds samples, connects, or advances the clock can change those after it. Give such a scene fixtures of its own; otherwise a picture differs between a full refresh and one of a single code. Check both.
+- Look for data from the machine itself in seeded scenes: its address, home directory, process IDs, or the time of day. Leave out a part that shows an address or a personal path. For harmless text that differs in each run, set `tolerance`.
+- Never let a scene perform a real effect to reach a state, such as signalling the made-up process IDs of a fixture.
 - Render mobile scenes at the logical size of a phone, with its density and safe areas. A whole phone screen becomes small in a landscape frame, so aim at a part for anything with text that must be read.
 - For a clip, add a separate scene whose step saves its own frames when `GLOSSARY_FRAMES` is set:
 

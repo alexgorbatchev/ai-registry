@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { factory_shop } from "./fixtures";
 
@@ -95,4 +95,18 @@ test("waits for late images and dims what surrounds a spotlit part", async () =>
   const [corner = 255] = await pixel(4, 4);
   expect(corner).toBeGreaterThan(130);
   expect(corner).toBeLessThan(150);
+});
+
+test("records an interaction again when it ran late", async () => {
+  const shop = await factory_shop();
+  shop.edit("glossary/captures.mjs", "export default {", 'import { rmSync } from "node:fs";\nexport default {');
+  shop.edit(
+    "glossary/captures.mjs",
+    "await page.waitForTimeout(400);",
+    `try { rmSync("late"); await page.waitForTimeout(900); } catch {} await page.waitForTimeout(400);`,
+  );
+  expect((await shop.refresh("M01")).status).toBe(0);
+  writeFileSync(join(shop.root, "late"), "");
+  expect(await shop.refresh("M01")).toEqual({ status: 0, output: "M01  same\n" });
+  expect(existsSync(join(shop.root, "late"))).toBe(false);
 });

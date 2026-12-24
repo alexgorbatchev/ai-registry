@@ -1,5 +1,5 @@
 // Codes are permanent. Requests, links and media files all refer to them.
-export const title = "Interface glossary";
+export const title = "Interface Glossary";
 export const intro =
   "Use a name or code to ask for changes, like “Make P01 narrower.” Each example lists what you can adjust.";
 export const app = { name: "App", href: "/" };

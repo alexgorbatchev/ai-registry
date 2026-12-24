@@ -194,8 +194,15 @@ async function capture(codes, project, { jobs, directory }) {
   let browser;
   const work = async (code) => {
     try {
-      await record(code, { browser, scenes, config, size: glossary.size, directory });
-      outcomes.set(code, await compare(code, project, directory));
+      // On a busy machine an interaction can start late or stutter. Only a change that shows in
+      // every recording comes from the application.
+      let attempts = config.captures[code].act ? 3 : 1;
+      let outcome;
+      do {
+        await record(code, { browser, scenes, config, size: glossary.size, directory });
+        outcome = await compare(code, project, directory);
+      } while (--attempts && outcome.isChanged && outcome.change !== Infinity);
+      outcomes.set(code, outcome);
     } catch (error) {
       outcomes.set(code, { error });
     }

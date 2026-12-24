@@ -28,6 +28,14 @@ metadata:
 
 Inspect existing dependencies and maintained libraries within the task's required capabilities before writing custom code: prefer native or standard-library APIs first, then a suitable maintained library, and write custom implementations only when neither meets the requirements. Integrate explicitly requested libraries through their intended APIs rather than wrapping existing code in a compatibility layer that bypasses them.
 
+**The owner's packages:** Install every JavaScript package and Rust crate the owner maintains (`@alexgorbatchev/*`, `ts-unused`, and anything else from `github.com/alexgorbatchev`) from GitHub by full commit SHA. Never use a registry version, a tarball URL, a packed `.tgz`, a branch, or a tag.
+
+- **`package.json`:** `"<name>": "github:alexgorbatchev/<repo>#<sha>"`, with any package manager.
+- **`Cargo.toml`:** `<crate> = { git = "https://github.com/alexgorbatchev/<repo>.git", rev = "<sha>" }`.
+- **Which SHA:** If the repository has a `package` branch, pin a commit of that branch, because its source commits contain no build output; `git ls-remote https://github.com/alexgorbatchev/<repo> refs/heads/package` prints the newest one. Otherwise pin a pushed source commit.
+- **After changing such a package:** Push its `main`, run `just package-commit` there if it has a `package` branch, and pin the SHA that prints. Consumers need no registry release. Never rewrite or delete a `package` branch, because lockfiles refer to its commits.
+- **Exception:** Keep the npm version of a JavaScript package whose repository is private, because public CI and image builds cannot fetch it.
+
 ## Language and tooling references
 
 - [Go conventions](references/go/conventions.md): Go projects, setup/layout, parameter design, mandatory libraries, and stdlib preferences.

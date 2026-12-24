@@ -66,7 +66,7 @@ bun add -D oxlint oxfmt \
   "ts-unused@github:alexgorbatchev/ts-unused#<sha>"
 ```
 
-Find each SHA as described in [Linting & Formatting](runtime.md#linting--formatting).
+Find each SHA under **The owner's packages** in [Libraries and dependencies](../../SKILL.md#libraries-and-dependencies).
 
 Record these in `package.json` `devDependencies`, commit the lockfile, and keep compatible TypeScript and `@types/bun` dependencies installed.
 

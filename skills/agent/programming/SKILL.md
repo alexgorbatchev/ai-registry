@@ -45,7 +45,7 @@ Inspect existing dependencies and maintained libraries within the task's require
 Read each reference before working in its domain:
 
 - [Git integration](references/git-integration.md): merging/landing branches into `main` or `master`, or retiring owned branches/worktrees.
-- [Release policy](references/releases.md): creating, editing, publishing, or verifying releases, release notes, tags, or assets.
+- [Release policy](references/releases.md): creating, editing, publishing, or verifying releases, release notes, tags, or assets, or choosing where a private app publishes encrypted downloads.
 - [Go CI and releases](references/go/github-ci-cd-releases.md): Go CI, `golangci-lint` pinning, tagged releases, GoReleaser, and binary version metadata. Templates: [CI](references/go/github-actions-ci.yml), [release](references/go/github-actions-release.yml), [GoReleaser](references/go/goreleaser.yml).
 - [Go release notes](references/go/go-release-notes.md): Go 1.24–1.26 idioms or toolchain upgrades.
 - [Go disk usage](references/go/disk-usage.md): Go builds, tests, coverage, profiling, or 5 GB storage cleanup.

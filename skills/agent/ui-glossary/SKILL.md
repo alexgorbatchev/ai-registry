@@ -4,7 +4,7 @@ description: Use when creating, extending, or refreshing a visual glossary of a 
 author: alexgorbatchev
 metadata:
   created_on: 2026-12-23 14:10
-  last_modified: 2026-12-23 15:55
+  last_modified: 2026-12-23 17:05
   status: current
 ---
 
@@ -22,7 +22,7 @@ Run only the parts the request needs: refreshing or adding one entry does not re
 6. Run `node glossary/refresh.mjs`, then follow **Review and deliver**.
 7. Expose the refresh and offline check as project tasks, such as `just glossary` and `just glossary-check`, and add the offline check to the project's normal checks. Link to the page from the application's help or settings when it has one. Serve `glossary/site/` like the project's other static files; its modules need HTTP and don't load from `file://`.
 8. When the project has a `devhost.toml`, or `devhost` is installed and the project has no other way to serve the page, load the `devhost` skill and add the glossary as its own service: static serving of `glossary/site`, with its own `host`. A native application may need a new manifest that holds only this service. Apply the manifest, then open the page at the address devhost reports.
-9. Add one rule to the project's agent instructions: which directory holds the glossary, that codes in requests refer to its entries, and that a change to a listed part refreshes its media in the same commit.
+9. Add one rule to the project's agent instructions, creating the file if there is none: which directory holds the glossary, that codes in requests refer to its entries, and that a change to the interface updates the glossary in the same commit: refresh the media and correct the text of a changed part, add an entry for a new part worth naming, and retire the entry of a removed one.
 
 ## Choose entries
 

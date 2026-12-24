@@ -268,7 +268,7 @@ export async function photographScreen(screen, slug, codes, job) {
   if (screen.scene) {
     const picture = rendered(screen.scene, job);
     const size = { width: picture.logical_width, height: picture.logical_height };
-    const parts = codes.map((code) => ({ code, ...boxOf(code, job) }));
+    const parts = codes.map((code) => ({ code, ...(screen.parts?.[code] ?? boxOf(code, job)) }));
     await writeStill(picture.path, target, { pixels: pixels(size, picture.scale), quality: screen.quality });
     return { ...size, parts };
   }

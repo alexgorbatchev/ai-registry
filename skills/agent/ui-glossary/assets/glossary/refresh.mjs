@@ -47,10 +47,12 @@ async function load(directory) {
 
 const slugOf = (name) => name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-");
 
-/** The codes of the parts to mark on a screen. A scene shows every part photographed from it. */
-function codesOn(screen, { captures }) {
-  if (!screen.scene) return screen.parts ?? [];
-  return Object.keys(captures).filter((code) => captures[code].scene === screen.scene && captures[code].target);
+/** The codes of the parts to mark on a screen. A scene shows every part photographed from it, and those with a box. */
+function codesOn({ scene, parts = {} }, { captures }) {
+  if (!scene) return Array.isArray(parts) ? parts : Object.keys(parts);
+  return Object.keys(captures).filter(
+    (code) => (captures[code].scene === scene && captures[code].target) || Object.hasOwn(parts, code),
+  );
 }
 
 /** Problems that show without opening the application. */
@@ -99,6 +101,11 @@ function audit({ config, glossary }) {
   for (const [name, screen] of Object.entries(config.screens)) {
     const unknown = codesOn(screen, config).filter((code) => !config.captures[code]?.target && !screen.scene);
     if (unknown.length) problems.push(`${name}: ${unknown.join(" ")} can't be found on a page without a \`target\``);
+    if (screen.scene && !Object.values(screen.parts ?? {}).every(({ x, y, width, height }) => x + y + width + height)) {
+      problems.push(`${name}: on a scene, \`parts\` gives each code a box: { x, y, width, height }`);
+    }
+    const strange = Object.keys(screen.scene ? (screen.parts ?? {}) : {}).filter((code) => !config.captures[code]);
+    if (strange.length) problems.push(`${name}: ${strange.join(" ")} is no capture`);
     if (screen.scene && !config.scenes?.[screen.scene.split("/")[0]]) {
       problems.push(`${name}: scene ${screen.scene} doesn't start with the name of a command in \`scenes\``);
     }

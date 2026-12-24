@@ -55,11 +55,11 @@ A recording of `act` counts as changed only when two attempts look alike, and ne
   screens: {
     "Main window": { path: "/", parts: ["P01", "P02"] },
     Settings: { path: "/", prepare: (page) => page.click("text=Settings"), parts: ["S01", "S04"] },
-    "Phone, connected": { scene: "phone/host" },
+    "Phone, connected": { scene: "phone/host", parts: { C03: { x: 16, y: 80, width: 379, height: 120 } } },
   },
   ```
 
-  A page takes `path`, `prepare`, `viewport`, and `context` as a capture does, and `parts` lists the entries whose `target` shows there. A scene marks every capture that names the same scene and has a `target`. Refreshing an entry also refreshes the screens it is on.
+  A page takes `path`, `prepare`, `viewport`, and `context` as a capture does, and `parts` lists the entries whose `target` shows there. A scene marks every capture that names the same scene and has a `target`. For a part photographed in another scene, such as a clip, give its box on this screen in `parts`. Refreshing an entry also refreshes the screens it is on.
 
 ## Repeatable, publishable data
 

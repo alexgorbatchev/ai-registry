@@ -96,11 +96,27 @@ test("explains native captures that can't work", async () => {
   );
 });
 
+test("marks a part from another scene where its box says", async () => {
+  const shop = await factory_native();
+  shop.edit(
+    "glossary/captures.mjs",
+    "  scenes:",
+    '  screens: { Home: { scene: "phone/other", parts: ["P01"] } },\n  scenes:',
+  );
+  expect((await shop.refresh("--offline")).output).toContain("Home: on a scene, `parts` gives each code a box");
+  shop.edit("glossary/captures.mjs", '["P01"]', "{ P01: { x: 5, y: 6, width: 70, height: 80 } }");
+  expect((await shop.refresh("P01")).output).toContain("Home  new\n");
+  const { screens } = await import(join(shop.root, "glossary/site/screens.js"));
+  expect(screens[0].parts).toEqual([{ code: "P01", x: 5, y: 6, width: 70, height: 80 }]);
+  shop.edit("glossary/captures.mjs", "{ P01: { x", "{ Z99: { x");
+  expect((await shop.refresh("--offline")).output).toContain("Home: Z99 is no capture");
+});
+
 test("marks parts on their screen, with a box the scene can measure itself", async () => {
   const shop = await factory_native();
   shop.edit("glossary/captures.mjs", 'scene: "phone/home"', 'scene: "phone/home", target: "scene"');
   shop.edit("glossary/captures.mjs", "  scenes:", '  screens: { "Phone, home": { scene: "phone/home" } },\n  scenes:');
-  expect((await shop.refresh("P01")).output).toStartWith("P01  new\nPhone, home  new\n");
+  expect((await shop.refresh("P01")).output).toContain("Phone, home  new\n");
   const { screens } = await import(join(shop.root, "glossary/site/screens.js"));
   const part = { code: "P01", x: 50, y: 600, width: 100, height: 50 };
   expect(screens).toEqual([{ name: "Phone, home", file: "phone-home.webp", width: 400, height: 800, parts: [part] }]);

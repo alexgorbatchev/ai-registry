@@ -2,25 +2,27 @@
 
 `captures.mjs` exports the settings and one capture per entry. Comments in the template explain the settings; `node refresh.mjs --help` lists the commands.
 
+Contents: [Requirements](#requirements), [Fields of a capture](#fields-of-a-capture), [Settings beside the captures](#settings-beside-the-captures), [Repeatable, publishable data](#repeatable-publishable-data), [GPUI applications](#gpui-applications), [Other sources](#other-sources).
+
 ## Requirements
 
-- Node 22 or newer, and `ffmpeg` with `ffprobe` on `PATH`, built with `libwebp` and `libvpx-vp9`.
+- Node 22 or newer, and `ffmpeg` 5.1 or newer with `ffprobe` on `PATH`, built with `libwebp` and `libvpx-vp9`.
 - Playwright and its Chromium, for web pages only. The script uses the project's own `playwright`, `@playwright/test`, or `playwright-core`. In a project without one, add it as a development dependency at the version the owner's other projects pin. In a project without JavaScript, put it in `glossary/package.json` and ignore `glossary/node_modules/`.
 - `agent-snip` 1.4 or newer, for clips of native windows and Android devices only.
 - Keep `"type": "module"` in `glossary/package.json`; the site and scripts need it when the project itself uses CommonJS.
 
 ## Fields of a capture
 
-- `source`: path or paths of the files that implement the part. Required, and must exist. It stays out of the published page.
+- `source`: where the code of the part is, as one or several `path#text`. `text` is a piece of the one line where that code starts, such as `src/ui.rs#fn speed_control` or `src/app.css#.toolbar {`. The block that starts there counts: every following line that is indented deeper or closes it. `path` alone means the whole file, which suits a file that holds just this part. The offline check fails once that code changes, until the entry is photographed again. It stays out of the published page.
 - `path`: page to open, relative to `url`. Defaults to `/`.
 - `target`: selector of the part. The picture is the standard frame centred on it, or a larger one of the same shape if it doesn't fit. A part as wide as the window shrinks until its text is unreadable: photograph it in a narrower `viewport`, or aim at its most telling piece.
 - `padding`: least space around the target, in CSS pixels. Defaults to 16.
-- `spotlight: true`: outlines the target and dims everything else. Use it for a part that is hard to pick out of its surroundings.
+- `spotlight: true`: outlines the target and dims everything else. Use it whenever the picture also shows another entry's part, or the target fills less than about half of the frame. Leave it out for dialogs, whole screens, and clips. The outline must hold the named part and no other entry's part.
 - `prepare(page)`: brings the part into the state to show, before the picture is taken: open a menu, scroll, select a row.
 - `viewport`, `context`: window size and Playwright context options for this capture. Settings of the same names apply to all captures. The defaults are 1280×800, the light color scheme, `en-US`, UTC, and reduced motion for stills only.
 - `background`: color behind a picture that doesn't fill the frame.
 - `quality`: 0–100 for lossy stills. Leave it unset for interfaces; set about 90 for photographs or painted canvases.
-- `tolerance`: share of pixels that may differ before the media count as changed. Raise it only for a capture with noise that cannot be frozen.
+- `tolerance`: share of pixels that may differ before the media count as changed. Fix text that differs in each run in the fixture instead: a set clock, key, process ID, and directory. Use `tolerance` only when that is impossible, and never above 0.002: a changed title can be under 0.005.
 
 For a clip, set `seconds` in the capture and `clip: true` in the entry, and give one of:
 
@@ -39,6 +41,25 @@ For a clip, set `seconds` in the capture and `clip: true` in the entry, and give
 - `act(page, target)`: performs the interaction in real time. Leave a moment of stillness at both ends so that the loop reads clearly, and finish before `seconds`.
 
 `poster` picks the still shown before a clip plays, as a fraction of its length. Defaults to 0.75. Choose a moment that identifies the part without the movement.
+
+A recording of `act` counts as changed only when two attempts look alike, and never for starting up to a second sooner or later, so one that differs every time fails. Free the machine and try again, or draw the clip with `frame`.
+
+## Settings beside the captures
+
+- `shared`: code behind every picture, such as the main stylesheet, in the form of `source`. When it changes, the offline check asks for a run without codes.
+- `idle`: longest wait for a page to stop loading, in milliseconds. Defaults to 5000. Lower it for an application with a connection that never closes, and make sure that late images still show.
+- `serve`: starts the application. A refresh refuses to run when something else already answers at `url`, since that may be an older version. `--reuse` uses it anyway.
+- `screens`: whole windows for the Screens tab, where people choose a part to get its code. Cover each main screen, so that most entries appear on one. The name is what people read.
+
+  ```js
+  screens: {
+    "Main window": { path: "/", parts: ["P01", "P02"] },
+    Settings: { path: "/", prepare: (page) => page.click("text=Settings"), parts: ["S01", "S04"] },
+    "Phone, connected": { scene: "phone/host" },
+  },
+  ```
+
+  A page takes `path`, `prepare`, `viewport`, and `context` as a capture does, and `parts` lists the entries whose `target` shows there. A scene marks every capture that names the same scene and has a `target`. Refreshing an entry also refreshes the screens it is on.
 
 ## Repeatable, publishable data
 
@@ -65,10 +86,10 @@ captures: {
 },
 ```
 
-- `target` is a box in the logical pixels of the window. Without one, the picture shows the whole window. `padding`, `spotlight`, and `background` work as for web pages. Look at the full scene first (`capture <directory> <scene>`) and measure the box there; its `--manifest` gives the size and scale. A layout change can move the part out of its box without any error, so check these pictures after every layout change.
+- `target` is a box in the logical pixels of the window. Without one, the picture shows the whole window. `padding`, `spotlight`, and `background` work as for web pages. Look at the full scene first (`capture <directory> <scene>`) and measure the box there; its `--manifest` gives the size and scale. A layout change can move the part out of its box without any error, so check these pictures after every layout change. Where the application can measure the part in its real view, have it add `target` with that box to the scene in the manifest, and write `target: "scene"` in the capture: the box then follows the layout.
 - A wide window shrinks a wide part until its text is unreadable. Add the same scene in the narrowest window the application supports, and photograph the part there.
 - Scenes of one run often share fixtures, so a scene that adds samples, connects, or advances the clock can change those after it. Give such a scene fixtures of its own; otherwise a picture differs between a full refresh and one of a single code. Check both.
-- Look for data from the machine itself in seeded scenes: its address, home directory, process IDs, or the time of day. Leave out a part that shows an address or a personal path. For harmless text that differs in each run, set `tolerance`.
+- Look for data from the machine itself in seeded scenes: its address, home directory, process IDs, or the time of day. Leave out a part that shows an address or a personal path. Give harmless text that differs in each run a fixed value in the fixture.
 - Never let a scene perform a real effect to reach a state, such as signalling the made-up process IDs of a fixture.
 - Render mobile scenes at the logical size of a phone, with its density and safe areas. A whole phone screen becomes small in a landscape frame, so aim at a part for anything with text that must be read.
 - For a clip, add a separate scene whose step saves its own frames when `GLOSSARY_FRAMES` is set:
@@ -93,7 +114,7 @@ captures: {
 
 ## Other sources
 
-`produce(directory)` covers terminals, other native toolkits, and real devices. It replaces `path`, `target`, `prepare`, `frame`, and `act`. It writes a PNG, or a movie when `seconds` is set, into the given empty directory with the platform's own tool, and returns its path. The script fits it into the frame, converts it, and compares it. Use the project's existing way to render a scene without a desktop session; do not photograph the user's screen.
+`produce(directory)` covers terminals, other native toolkits, and real devices. It replaces `path`, `target`, `prepare`, `frame`, and `act`. It writes a PNG, or a movie when `seconds` is set, into the given empty directory with the platform's own tool, and returns its path. The script fits it into the frame, converts it, and compares it. It cuts a movie at `seconds` and refuses a shorter one. Use the project's existing way to render a scene without a desktop session; do not photograph the user's screen.
 
 ```js
 T01: {

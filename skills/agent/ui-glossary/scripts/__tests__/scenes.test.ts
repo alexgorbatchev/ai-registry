@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { factory_shop, type IShop } from "./fixtures";
 
@@ -23,7 +23,8 @@ for (const name of names) {
   for (let i = 0; i < 5; i++) draw(frames + "/000" + i + ".png", "drawbox=100:1200:" + (100 + 100 * i) + ":100:red:fill");
 }
 writeFileSync(output + "/manifest.json", JSON.stringify(names.map((name) => (
-  { name, path: output + "/" + name + ".png", width: 800, height: 1600, logical_width: 400, logical_height: 800, scale: 2 }))));
+  { name, path: output + "/" + name + ".png", width: 800, height: 1600, logical_width: 400, logical_height: 800, scale: 2,
+    ...(name === "home" && { target: { x: 50, y: 600, width: 100, height: 50 } }) }))));
 `;
 
 async function factory_native(): Promise<IShop> {
@@ -69,7 +70,7 @@ test("runs each command once and turns saved frames into a clip", async () => {
   const shop = await factory_native();
   shop.edit("glossary/captures.mjs", 'target: "#bar", seconds: 1,', `scene: "phone/grow", ${button}, seconds: 1,`);
   const { status, output } = await shop.refresh("P01", "M02");
-  expect(output).toContain("P01  new\nM02  new\n");
+  expect(output).toContain("M02  new\nP01  new\n");
   expect(status).toBe(0);
   expect(await Bun.file(join(shop.root, "runs.txt")).text()).toBe("capture home grow --manifest\n");
   const [early] = await pixel(join(shop.media, "M02.webm"), 180, 96);
@@ -93,4 +94,29 @@ test("explains native captures that can't work", async () => {
   expect((await shop.refresh("M02")).output).toContain(
     "M02  failed   The scene saved no pictures in $GLOSSARY_FRAMES/home",
   );
+});
+
+test("marks parts on their screen, with a box the scene can measure itself", async () => {
+  const shop = await factory_native();
+  shop.edit("glossary/captures.mjs", 'scene: "phone/home"', 'scene: "phone/home", target: "scene"');
+  shop.edit("glossary/captures.mjs", "  scenes:", '  screens: { "Phone, home": { scene: "phone/home" } },\n  scenes:');
+  expect((await shop.refresh("P01")).output).toStartWith("P01  new\nPhone, home  new\n");
+  const { screens } = await import(join(shop.root, "glossary/site/screens.js"));
+  const part = { code: "P01", x: 50, y: 600, width: 100, height: 50 };
+  expect(screens).toEqual([{ name: "Phone, home", file: "phone-home.webp", width: 400, height: 800, parts: [part] }]);
+  const [red = 0, green = 255] = await pixel(join(shop.root, "glossary/site/screens/phone-home.webp"), 200, 1250);
+  expect(red).toBeGreaterThan(250);
+  expect(green).toBeLessThan(5);
+
+  // The part moves without its picture changing, because the picture follows it.
+  shop.edit("shots.mjs", "y: 600", "y: 590");
+  expect((await shop.refresh("P01")).output).toMatch(/Phone, home {2}changed {2}0\.00% of pixels, and its parts moved/);
+  shop.edit("glossary/captures.mjs", "Phone, home", "Start");
+  const { output } = await shop.refresh("--offline");
+  expect(output).toContain("Start: this screen was never photographed");
+  expect(output).toContain("Phone, home: not in `screens` any more");
+  await shop.refresh("P01");
+  expect(readdirSync(join(shop.root, "glossary/site/screens"))).toEqual(["start.webp"]);
+  shop.edit("glossary/captures.mjs", 'target: "scene"', 'scene: "phone/other", target: "scene"');
+  expect((await shop.refresh("P01")).output).toContain("P01  failed   Scene phone/other reported no box");
 });

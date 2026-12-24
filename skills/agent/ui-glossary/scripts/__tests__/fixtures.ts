@@ -65,7 +65,7 @@ const CAPTURES = `export default {
 };
 `;
 
-type Edit = (path: string, from: string, to: string) => void;
+type Edit = (path: string, from: string | RegExp, to: string) => void;
 
 export interface IShop {
   root: string;
@@ -95,18 +95,15 @@ export async function factory_shop(root = factory_testDirectory("glossary-")): P
   writeFileSync(join(root, "app.mjs"), APP);
   writeFileSync(join(root, "app.html"), PAGE);
   writeFileSync(join(glossary, "captures.mjs"), CAPTURES.replaceAll("PORT", String(port)));
-  const template = readFileSync(join(glossary, "site/entries.js"), "utf8");
-  writeFileSync(
-    join(glossary, "site/entries.js"),
-    ENTRIES + template.slice(template.indexOf("export function matches")),
-  );
+  writeFileSync(join(glossary, "site/entries.js"), ENTRIES);
   return {
     root,
     port,
     media: join(glossary, "site/media"),
     edit(path, from, to) {
       const text = readFileSync(join(root, path), "utf8");
-      if (!text.includes(from)) throw new Error(`${path} doesn't contain ${from}`);
+      if (text.search(typeof from === "string" ? RegExp.escape(from) : from) < 0)
+        throw new Error(`${path} doesn't contain ${from}`);
       writeFileSync(join(root, path), text.replace(from, to));
     },
     async refresh(...args) {
@@ -120,7 +117,9 @@ export async function factory_shop(root = factory_testDirectory("glossary-")): P
         new Response(child.stderr).text(),
         child.exited,
       ]);
-      return { status, output: output + errors };
+      // Captures finish in any order.
+      const lines = output.split("\n").filter((line) => line && !line.startsWith("Compare them in "));
+      return { status, output: [...lines.sort(), ""].join("\n").replace(/^\n$/, "") + errors };
     },
   };
 }

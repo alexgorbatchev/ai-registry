@@ -12,12 +12,12 @@ const answers = (port: number) =>
 test("photographs everything, and a second look finds nothing new", async () => {
   const shop = await factory_shop();
   const first = await shop.refresh();
-  expect(first).toEqual({ status: 0, output: "P01  new\nM01  new\nM02  new\n" });
+  expect(first).toEqual({ status: 0, output: "M01  new\nM02  new\nP01  new\n" });
   expect(readdirSync(shop.media).sort()).toEqual(["M01.webm", "M01.webp", "M02.webm", "M02.webp", "P01.webp"]);
-  expect(readdirSync(join(shop.root, "glossary/site")).filter((name) => name.startsWith("."))).toEqual([]);
+  expect(readdirSync(join(shop.root, "glossary")).filter((name) => name.startsWith("."))).toEqual([]);
   expect(await answers(shop.port)).toBe(false);
-  expect(await shop.refresh("--offline")).toEqual({ status: 0, output: "Entries, captures and media agree.\n" });
-  expect(await shop.refresh("--check")).toEqual({ status: 0, output: "P01  same\nM01  same\nM02  same\n" });
+  expect(await shop.refresh("--offline")).toEqual({ status: 0, output: "Entries, captures, code and media agree.\n" });
+  expect(await shop.refresh("--check")).toEqual({ status: 0, output: "M01  same\nM02  same\nP01  same\n" });
 });
 
 test("replaces only what looks different, and only when asked to write", async () => {
@@ -44,15 +44,15 @@ test("notices a clip that starts the same but ends differently", async () => {
   expect(slide.output).toMatch(/^M01 {2}changed/);
 });
 
-test("a failed capture leaves every file alone and stops the application", async () => {
+test("a failed capture keeps the good ones, names what to repeat and stops the application", async () => {
   const shop = await factory_shop();
   shop.edit("glossary/captures.mjs", 'target: "#bar"', 'path: "/missing", target: "#bar"');
   const { status, output } = await shop.refresh("P01", "M02");
   expect(status).toBe(1);
   expect(output).toContain("P01  new");
   expect(output).toMatch(/M02 {2}failed {3}http.*\/missing answered 404/);
-  expect(output).toContain("no media were replaced");
-  expect(() => readdirSync(shop.media)).toThrow();
+  expect(output).toMatch(/Not replaced\. Try again with: node .*refresh\.mjs M02\n/);
+  expect(readdirSync(shop.media)).toEqual(["P01.webp"]);
   expect(await answers(shop.port)).toBe(false);
 });
 
@@ -92,6 +92,8 @@ test("waits for late images and dims what surrounds a spotlit part", async () =>
     return [...(await Bun.$`ffmpeg -v error -i ${join(shop.media, "P01.webp")} ${crop}`.quiet()).stdout];
   };
   expect(await pixel(160, 96)).toEqual([0, 255, 0]);
+  // The part spans x 60 to 260. Its outline leaves a gap of undimmed page around it.
+  expect(await pixel(55, 96)).toEqual([255, 255, 255]);
   const [corner = 255] = await pixel(4, 4);
   expect(corner).toBeGreaterThan(130);
   expect(corner).toBeLessThan(150);

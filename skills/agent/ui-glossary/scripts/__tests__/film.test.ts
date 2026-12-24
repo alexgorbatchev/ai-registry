@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { factory_shop, type IShop } from "./fixtures";
 
@@ -55,7 +55,7 @@ test("films again after a failure, but never beside a recording that still runs"
   expect(status).toBe(1);
   expect(output).toContain("M01  failed   no such button");
   expect(log(shop)).toBe(`${START}end\n`.repeat(3));
-  expect(existsSync(shop.media)).toBe(false);
+  expect(readdirSync(shop.media)).toEqual([]);
 });
 
 test("refuses a clip that ends before its interaction", async () => {

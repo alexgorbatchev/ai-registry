@@ -2,6 +2,7 @@
 export const title = "Interface Glossary";
 export const intro =
   "Use a name or code to ask for changes, like “Make P01 narrower.” Each example lists what you can adjust.";
+// `href` leads back to the application. Leave it out when there is nowhere to go.
 export const app = { name: "App", href: "/" };
 
 // The part of the interface each example shows, in CSS pixels.
@@ -27,16 +28,3 @@ export const entries = [
     // note: "Slowed down", for anything about the example that isn't true of the app
   },
 ];
-
-export function matches(entry, query, group = "") {
-  if (!entry.code.startsWith(group)) return false;
-  const { code, name, description, adjustments, keywords = "" } = entry;
-  const text = normalize([code, groups[code[0]], name, description, ...adjustments.flat(), keywords].join(" "));
-  return normalize(query)
-    .split(/\s+/)
-    .every((word) => text.includes(word));
-}
-
-function normalize(text) {
-  return text.toLowerCase().replaceAll(/[#-]/g, " ").trim();
-}

@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { readdir } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
 
 const clipFormat = ["-c:v", "libvpx-vp9", "-crf", "30", "-b:v", "0", "-row-mt", "1", "-pix_fmt", "yuv420p"];
 const visible = 16; // least change of a colour channel, out of 255, that counts
@@ -37,6 +38,26 @@ export async function run(command, args, { input, ...options } = {}) {
   const status = await closed;
   if (status !== 0) throw new Error(`${command} failed (${status}): ${errors.trim()}`);
   return Buffer.concat(output);
+}
+
+/**
+ * Record a window or an Android device with agent-snip while `act` runs, and return `path`.
+ * `target` holds agent-snip's options for what to record. `act` starts after `delay` milliseconds.
+ */
+export async function film(path, { target, seconds, act, delay = 1000 }) {
+  let finished = false;
+  const acting = wait(delay)
+    .then(act)
+    .then(() => (finished = true));
+  const options = ["--duration", String(seconds), "-o", path];
+  const recording = run("agent-snip", ["screen", "record", ...target, ...options]).then(() => finished);
+  // Wait for both, so that a failure leaves nothing running beside the next recording.
+  const [movie, action] = await Promise.allSettled([recording, acting]);
+  for (const { status, reason } of [movie, action]) if (status === "rejected") throw reason;
+  if (!movie.value) {
+    throw new Error(`\`act\` was still running when the recording ended. Raise \`seconds\` or shorten it.`);
+  }
+  return path;
 }
 
 const ffmpeg = (args, input) => run("ffmpeg", ["-v", "error", "-y", ...args], { input });

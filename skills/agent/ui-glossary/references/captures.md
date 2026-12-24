@@ -6,6 +6,7 @@
 
 - Node 22 or newer, and `ffmpeg` with `ffprobe` on `PATH`, built with `libwebp` and `libvpx-vp9`.
 - Playwright and its Chromium, for web pages only. The script uses the project's own `playwright`, `@playwright/test`, or `playwright-core`. In a project without one, add it as a development dependency at the version the owner's other projects pin. In a project without JavaScript, put it in `glossary/package.json` and ignore `glossary/node_modules/`.
+- `agent-snip` 1.4 or newer, for clips of native windows and Android devices only.
 - Keep `"type": "module"` in `glossary/package.json`; the site and scripts need it when the project itself uses CommonJS.
 
 ## Fields of a capture
@@ -106,4 +107,27 @@ T01: {
 },
 ```
 
-`run` comes from `media.mjs`, `join` from `node:path`. For canvas or WebGL applications, prefer `frame` on a page that draws one effect at a time with the application's own rendering code. An entry isolated like that needs a `note` if it looks different in the application.
+`run` comes from `media.mjs`, `join` from `node:path`.
+
+For a clip of a native window or an Android device, call `film` from `media.mjs`, which records with `agent-snip`. Load the `agent-snip` skill before choosing `target`, its options for what to record. Record only an instance started for the glossary with demo data: a window on an isolated display, or an emulator or device holding nothing personal.
+
+```js
+M04: {
+  source: "app/src/main/kotlin/Drawer.kt",
+  seconds: 4,
+  async produce(directory) {
+    return film(join(directory, "drawer.mp4"), {
+      target: ["--adb", "emulator-5554"],
+      seconds: 4,
+      delay: 2000,
+      act: () => run("adb", ["-s", "emulator-5554", "shell", "input", "tap", "80", "160"]),
+    });
+  },
+},
+```
+
+- Give `film` the same `seconds` as the capture.
+- `act` starts `delay` milliseconds after the recorder, 1000 by default. Use 2000 for `--adb`. Return the interface to its starting state before calling `film`, because a clip that fails or looks changed is recorded up to three times.
+- Add `--box` to `target` to frame the part, in the pixels of a full screenshot. As with a scene's box, check the clip after every layout change.
+
+For canvas or WebGL applications, prefer `frame` on a page that draws one effect at a time with the application's own rendering code. An entry isolated like that needs a `note` if it looks different in the application.

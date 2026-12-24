@@ -4,7 +4,7 @@ description: Use when creating, extending, or refreshing a visual glossary of a 
 author: alexgorbatchev
 metadata:
   created_on: 2026-12-23 14:10
-  last_modified: 2026-12-23 17:05
+  last_modified: 2026-12-23 17:58
   status: current
 ---
 

@@ -19,7 +19,7 @@ Usage: node refresh.mjs [CODE...] [options]
   --offline    Only check that entries, captures, source paths and media files agree.
                Needs ffprobe, but neither the application nor a browser.
   --force      Replace media even when nothing visible changed.
-  --jobs N     Captures to run at once (default 3). Interactions always run one at a time.
+  --jobs N     Captures to run at once (default 3). Live recordings always run one at a time.
   --dir PATH   Glossary directory (default: the one holding this script).
 
 Settings and captures live in captures.mjs, entries in site/entries.js.
@@ -111,6 +111,9 @@ async function auditMedia({ config, glossary, media }) {
   return problems.sort();
 }
 
+/** Whether a clip is recorded as it happens. Whatever `produce` runs may do so too. */
+const isLive = ({ act, produce, seconds }) => Boolean(act || (produce && seconds));
+
 const answers = (url) =>
   fetch(url, { signal: AbortSignal.timeout(2000) }).then(
     () => true,
@@ -195,7 +198,7 @@ async function capture(codes, project, { jobs, directory }) {
   const work = async (code) => {
     // On a busy machine an interaction can start late, stutter or run over its time. Only a
     // failure or change that every recording has comes from the application.
-    let attempts = config.captures[code].act ? 3 : 1;
+    let attempts = isLive(config.captures[code]) ? 3 : 1;
     let outcome;
     do {
       try {
@@ -209,14 +212,14 @@ async function capture(codes, project, { jobs, directory }) {
   };
   try {
     if (usesPage) browser = await launch(config.launch);
-    // Interactions are recorded as they happen. Other work would make them stutter.
-    const isLive = (code) => Boolean(config.captures[code].act);
+    // Other work would make live recordings stutter.
+    const live = codes.filter((code) => isLive(config.captures[code]));
     await pool(
-      codes.filter((code) => !isLive(code)),
+      codes.filter((code) => !live.includes(code)),
       jobs,
       work,
     );
-    await pool(codes.filter(isLive), 1, work);
+    await pool(live, 1, work);
   } finally {
     await browser?.close();
     await stop();

@@ -300,7 +300,7 @@ video {
   height: 16px;
 }
 .note {
-  top: 10px;
+  bottom: 10px;
   left: 10px;
   padding: 3px 7px;
   font-size: 12px;

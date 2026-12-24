@@ -17,6 +17,10 @@ Verified baseline:
 - Enable `isMinifyEnabled = true` and `isShrinkResources = true` on `release` builds; a release build is not verified until its minified, signed APK runs on a device or emulator.
 - **Memory trap:** idle Gradle + Kotlin daemons hold ~8 GiB of RAM. On memory-constrained hosts or parallel CI/preflight runs, pass `--no-daemon -Dorg.gradle.jvmargs=-Xmx2g -Dkotlin.compiler.execution.strategy=in-process`.
 
+## In-app updates
+
+Using `gpui-mobile-updater` is mandatory for in-app updates, including in apps without Rust. Read [Android app updates](app-updates.md) before adding, changing or publishing them.
+
 ## Architecture and Kover coverage
 
 - Keep domain decisions, parsers, state machines, and formatters in plain Kotlin packages separated from Compose `ui` and Android framework glue, and enforce **90% line coverage** with `:app:koverVerify`.

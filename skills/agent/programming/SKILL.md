@@ -4,7 +4,7 @@ description: Use when designing, implementing, debugging, refactoring, testing, 
 author: alexgorbatchev
 metadata:
   created_on: 2026-10-15 16:55
-  last_modified: 2026-12-16 19:28
+  last_modified: 2026-12-24 14:51
   status: current
 ---
 
@@ -60,7 +60,7 @@ Read each reference before working in its domain:
 - [Rust disk usage](references/rust/disk-usage.md): Rust builds, tests, `cargo-llvm-cov` coverage, profile changes, or 5 GB artifact cleanup.
 - [GPUI development](references/rust/gpui.md): GPUI apps, rendering traps, input/focus, headless screenshots, profiling, or Linux CI smoke tests.
 - [GPUI on Android](references/rust/gpui-android.md): GPUI apps on Android (read alongside [GPUI development](references/rust/gpui.md)).
-- [Android encrypted updates](references/android/encrypted-updates.md): self-hosted AES-256-GCM GitHub Releases APK updates, wire format, bootstrap provisioning, and drop-in Kotlin templates.
+- [Android app updates](references/android/app-updates.md): adding, changing, or publishing in-app updates for any Android app, GPUI or not, including the mandatory `gpui-mobile-updater` crate, where to publish, and update keys.
 - [TypeScript testing](references/typescript/testing.md): TypeScript unit/integration tests and fixture rules.
 - [React development and testing](references/typescript/react-development.md): React components, styling ownership, test IDs, and React testing.
 - [Storybook](references/typescript/storybook.md): Storybook setup, story file contracts, browser `play` tests, and `act(...)`/warning debugging.

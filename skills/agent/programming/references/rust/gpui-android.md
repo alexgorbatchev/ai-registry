@@ -17,6 +17,10 @@ Non-obvious build, packaging, runtime, and input traps for running GPUI on Andro
 - **Never run debug builds in Android emulators:** `wgpu` attaches Vulkan debug labels in debug builds that crash the emulator's software Vulkan driver during pipeline/layout creation. Build emulator APKs with a fast release-derived profile (`inherits = "release"`, `lto = false`, `codegen-units = 16`, `debug = "line-tables-only"`) and phones with `--profile release`.
 - **Packaging without Gradle:** A `GpuiInputActivity`-only GPUI app needs no Gradle. Package directly with SDK CLI tools (`aapt2`, `javac -source 11 -target 11`, `d8 --release --min-api 26`, `llvm-strip`, `zipalign -f -P 16 4`, `apksigner`), resolving `GpuiInputActivity.java` and `GpuiClipboard.java` directly from `gpui-pre-mobile`'s Cargo checkout via `cargo metadata` (`example/android/gradle/app/src/main/java/dev/gpui/mobile/`).
 
+## In-app updates
+
+Using the `gpui-mobile-updater` crate is mandatory for in-app updates. Read [Android app updates](../android/app-updates.md) before adding, changing or publishing them.
+
 ## Manifest, Activity bridge, and startup
 
 - **Suppress Activity recreation on `android-activity`:** Set `android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density|fontScale"`, `android:launchMode="singleTask"`, `android:windowSoftInputMode="adjustResize"`, and `<uses-feature android:glEsVersion="0x00030000" android:required="true" />`. Recreating the Activity on `android-activity` spawns a new native thread while `AndroidDispatcher` stays bound to the old `ALooper`, tripping GPUI's `is_main_thread()` assertion and leaving a black screen.

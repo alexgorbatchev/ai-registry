@@ -1,0 +1,25 @@
+# Android app updates
+
+Every Android app that updates itself outside an app store must use [`gpui-mobile-updater`](https://github.com/alexgorbatchev/gpui-mobile-updater), whether its interface is GPUI, Compose or plain Java. Never write another update checker, downloader, decryptor or installer, and never add another update library. Replace an existing one with this crate when working on an app's updates. If the crate lacks something an app needs, add it to the crate.
+
+- **Integrate:** Follow the crate's README at the commit the app pins. Rust apps add the crate and compile its Java files. Apps without Rust compile the Java files alone.
+- **Pin:** Pin a full commit SHA under **The owner's packages** in [Libraries and dependencies](../../SKILL.md#libraries-and-dependencies). Take the Java files and the release scripts from that same commit, so the app and its manifests agree.
+- **Show the notes:** Draw every release note with the offered update. The release scripts refuse a release without notes.
+
+## Where to publish
+
+| Source repository | Publish to | Encryption |
+| :--- | :--- | :--- |
+| Private | The owner's public [`alexgorbatchev/bins`](https://github.com/alexgorbatchev/bins) repository, under [Private apps with public downloads](../releases.md#private-apps-with-public-downloads) | Required |
+| Public | The app's own GitHub Releases | Only if the APK contains private data |
+
+Write the manifest, patches and encrypted files with the crate's `scripts/manifest.sh`, passing `--key` when encryption is required.
+
+## Keys and signing
+
+- **Give a phone the key:** Make a build that contains the key with the crate's `scripts/with-key.sh`, install it over ADB, open the app once, then delete that build and any temporary copy of the key. Never publish either.
+- **Pin the signer:** Commit only the public signing certificate (`release-signing-cert.pem`) to the app's repository, never the keystore or the update key. Verify each signed release APK against that certificate before publishing.
+
+## Retired Kotlin templates
+
+`assets/android/updates/` holds an earlier Kotlin updater. Do not copy it into an app.

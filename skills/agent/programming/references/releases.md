@@ -21,4 +21,4 @@ When a private app needs downloads that work without a login, such as in-app upd
 - **What to encrypt:** Encrypt the package and every patch or other file derived from it. Tags, file names, `update.json` and release notes stay public, so keep private addresses, hostnames and tokens out of them.
 - **Keys:** Never upload a key or a build that contains one. Install that build directly on the device. Give an app its own key if anyone other than the owner receives it, because a key shared between apps opens all of their packages.
 
-For Android, use the format and key handling in [Android encrypted updates](android/encrypted-updates.md).
+Android apps whose source repository is private always publish updates this way, through the updater and key handling in [Android app updates](android/app-updates.md).

@@ -4,7 +4,7 @@ description: Use when designing, implementing, debugging, refactoring, testing, 
 author: alexgorbatchev
 metadata:
   created_on: 2026-10-15 16:55
-  last_modified: 2026-12-24 16:10
+  last_modified: 2026-12-25 12:45
   status: current
 ---
 
@@ -81,7 +81,7 @@ For every UI-related change—including CLI output, TUIs, desktop GUIs, web, and
 ## Development artifacts
 
 1. Choose storage before creating artifacts. Put disposable scratch files, build/test intermediates, drafts, captured output, and toolchain temp dirs in git-ignored `.tmp/` (never rely on `.tmp/` surviving a session). Put session-surviving files in git-ignored root directories: `.cache/` for regenerable caches/mirrors; `.state/` for state, locks, queues, and retained logs/reports. Ignore `.dist/` and `dist/` for generated build output (preserving intentionally tracked distributions) and ignore SQLite sidecars (`*.sqlite-wal`, `*.sqlite-shm`).
-2. Give each build command a unique owned `.tmp/` child and scope build-tool temp variables to that command (`GOTMPDIR` for Go, `TMPDIR` for a Bun build). Remove that child after its last consumer finishes, including on failure or cancellation. Remove only paths you created; never wipe `.tmp/` by name.
+2. Give each build command a unique owned `.tmp/` child and scope build-tool temp variables to that command (`GOTMPDIR` for Go, `TMPDIR` for a Bun build). Remove that child after its last consumer finishes, including on failure or cancellation. For pre-existing compiler scratch, follow the shared cleanup rule under **Due Diligence**. Otherwise remove only paths you created. Never wipe `.tmp/` by name.
 3. Keep test suites on the system temp directory; never globally export project-local `TMPDIR`, `TMP`, `TEMP`, or `GOTMPDIR` into tests (long paths break Unix sockets, home paths alter path rendering, and Git discovery can reach the enclosing repo). When compilation and testing share an environment, keep system-temp defaults unless build-only overrides are removed before tests start. Tests own and remove their temp files under **Test cleanup**.
 4. Create Unix domain sockets in a short, unique per-run directory such as `/tmp/<project>-XXXXXX`; stop consumers before deleting that exact directory on exit, failure, or cancellation. Never reuse a predictable shared socket directory.
 

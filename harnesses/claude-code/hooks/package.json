@@ -4,14 +4,14 @@
   "description": "Claude Code and Codex hook scripts shipped from the Claude Code harness",
   "type": "module",
   "dependencies": {
-    "shell-quote": "^1.8.3"
+    "shell-quote": "^1.12.0"
   },
   "devDependencies": {
-    "@types/bun": "^1.3.13",
+    "@types/bun": "1.4.5",
     "@types/shell-quote": "^1.7.5",
-    "oxfmt": "^0.76.0",
-    "oxlint": "^1.91.0",
-    "ts-unused": "github:alexgorbatchev/ts-unused#014dbdaab477317559db126babf891a22e75daaf",
-    "typescript": "7.1.0-beta"
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "ts-unused": "github:alexgorbatchev/ts-unused#a1a920fc1ba8cdc77656dc187b84445ca8e392fb",
+    "typescript": "7.1.2"
   }
 }

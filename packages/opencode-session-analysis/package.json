@@ -30,15 +30,15 @@
     "bun": ">=1.2.0"
   },
   "dependencies": {
-    "@clack/prompts": "^1.2.0",
-    "commander": "^14.0.1",
-    "table": "^6.9.0"
+    "@clack/prompts": "^1.9.0",
+    "commander": "^15.1.0",
+    "table": "^6.10.4"
   },
   "devDependencies": {
-    "@types/bun": "^1.2.12",
-    "oxfmt": "^0.76.0",
-    "oxlint": "^1.91.0",
-    "ts-unused": "github:alexgorbatchev/ts-unused#014dbdaab477317559db126babf891a22e75daaf",
-    "typescript": "7.1.0-beta"
+    "@types/bun": "1.4.5",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "ts-unused": "github:alexgorbatchev/ts-unused#a1a920fc1ba8cdc77656dc187b84445ca8e392fb",
+    "typescript": "7.1.2"
   }
 }

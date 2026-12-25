@@ -13,6 +13,7 @@ function createRunner(repositoryRoot: string, bunExecutable: string): IScheduled
     PATH: `${dirname(bunExecutable)}:${process.env.PATH ?? ""}`,
     GIT_TERMINAL_PROMPT: "0",
     AI_REGISTRY_SETTINGS_AUTO_COMMIT: "0",
+    AI_REGISTRY_SCHEDULED_REFRESH: "1",
   };
   return async (cmd, shouldCapture = false, cwd = repositoryRoot) => {
     const subprocess = Bun.spawn(cmd, {

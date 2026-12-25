@@ -58,6 +58,7 @@ async function createRepository() {
       'await Bun.write(".tmp/bootstrap-args.json", JSON.stringify(process.argv.slice(2)));',
       'if (await Bun.file(".tmp/fail-bootstrap").exists()) process.exit(7);',
       'await Bun.write(".tmp/settings-auto-commit", process.env.AI_REGISTRY_SETTINGS_AUTO_COMMIT ?? "unset");',
+      'await Bun.write(".tmp/refresh", process.env.AI_REGISTRY_SCHEDULED_REFRESH ?? "unset");',
       'const file = Bun.file(".tmp/bootstrap-count");',
       "const count = await file.exists() ? Number(await file.text()) : 0;",
       "await Bun.write(file, String(count + 1));",
@@ -127,6 +128,7 @@ describe("scheduledUpdate", () => {
     expect(await scheduledUpdate(repositoryPath, process.execPath)).toBe("bootstrapped");
     expect(await Bun.file(join(repositoryPath, ".tmp/bootstrap-count")).text()).toBe("1");
     expect(await Bun.file(join(repositoryPath, ".tmp/settings-auto-commit")).text()).toBe("0");
+    expect(await Bun.file(join(repositoryPath, ".tmp/refresh")).text()).toBe("1");
   });
 
   it("pulls commits and bootstraps with auto-confirm while suppressing Git hooks", async () => {

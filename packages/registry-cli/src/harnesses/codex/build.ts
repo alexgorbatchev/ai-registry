@@ -70,7 +70,9 @@ async function trustListedProjects(context: IHarnessBuildContext, configPath: st
     value: "trusted",
   }));
   await Bun.write(configPath, applySettingsChanges(configText, trustChanges, configPath));
-  console.log(`   ↳ codex trusted projects (${trustedProjects.length}) from ${CODEX_TRUSTED_DIRS_ENV}`);
+  (context.log ?? console.log)(
+    `   ↳ codex trusted projects (${trustedProjects.length}) from ${CODEX_TRUSTED_DIRS_ENV}`,
+  );
 }
 
 // Codex saves `/model`, MCP, and feature changes into this file; the build syncs

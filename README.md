@@ -19,7 +19,7 @@ The reusable source-of-truth layer.
 - **Writer skills**: `prompt-writer` applies whenever generating, writing, or revising AI agent instructions in any artifact. `skill-writer` adds skill-bundle routing, frontmatter, resources, and validation. `docs-writer` owns project documentation structure and ticket content; the externally maintained `issue-tracker` owns task storage and lifecycle; both relevant writers apply when documentation contains agent instructions.
 - **Matt Pocock skills**: All skills authored by `mattpocock` live under `skills/user/` and require explicit user invocation. These workflows may depend on other bundled user skills.
   Preserve third-party-authored skill content; keep local policies in registry-owned guidance and record unresolved upstream findings.
-- **`system/`**: Shared repo-level instruction fragments and persistent-memory guidance. `system/system.md` is the system prompt every generated harness ships: Codex `AGENTS.md`, Pi `APPEND_SYSTEM.md`, Claude Code `CLAUDE.md`, Antigravity `AGENTS.md`, and OpenCode `instructions`.
+- **`system/`** holds the base prompt in `system/system.md`. Codex, OpenCode and Antigravity use `AGENTS.md`, Pi uses `APPEND_SYSTEM.md`, and Claude Code uses `CLAUDE.md`.
   Models choose search and code-navigation tools according to the task and available capabilities; the registry does not mandate a search tool or tool ordering.
   Dependency investigation and library integration stay within the authorized task's required capabilities, using supported interfaces and intended usage patterns.
   Test selection and measured-duration reporting belong to `programming`: select checks by direct and transitive inputs, not file extensions, and use the smallest sufficient scope. Instruction-only changes with no affected application or test inputs run no application tests.
@@ -135,6 +135,12 @@ A tool with tests keeps a `justfile` in its directory; root `just test`, `just c
 5. Describe the tool in `tools/<name>/AGENTS.md`, then commit `tools/<name>/`. Files the sync created are new and are not committed automatically.
 
 On another machine, install the tool, preferably through its dotfiles recipe so its own installer runs too; the overlay applies once the required file exists. A tool's own later changes to its entries sync into its overlay and reach every machine; removing its entries inside the tool removes them everywhere, while uninstalling it on one machine only skips the overlay there. Delete `tools/<name>/` to remove the tool from the registry.
+
+### Dynamic system prompt sections
+
+Run `just refresh` to update all connected sections, or `just refresh <id>` to update one. The scheduled update refreshes them on every run, even when Git has no changes. Regular builds read cached data so they work offline. Run `just bootstrap` once to install the generated prompts, including OpenCode's global `AGENTS.md`.
+
+A trusted tool or private overlay can supply an [injector](docs/internal/references/registry-generation.md#system-injectors) in `injectors/<id>.ts`. Its section appears only in the generated prompts of connected harnesses. Edit the common instructions in `system/system.md`. The registry keeps [snapshots and recovery metadata](docs/internal/references/registry-state-and-bootstrap.md#system-prompt-snapshots) locally.
 
 ### Hostname Skill Variants
 
@@ -308,7 +314,7 @@ Avoid plain `npx skills update` in this repo. The upstream project-update flow d
 
 The build script generates unified final outputs in `.output/` for the targets that belong there:
 
-- `.output/opencode`: OpenCode config with skills (copied from source with template tags resolved), commands, `tui.json`, and plugin specs; it generates no agents, and `opencode.jsonc` loads `system/system.md` through `instructions`. The OpenCode-specific final shaping now lives in `packages/registry-cli/src/harnesses/opencode/build.ts`.
+- `.output/opencode`: OpenCode config with skills (copied from source with template tags resolved), commands, `tui.json`, plugin specs and the global `AGENTS.md`. It generates no agents. The OpenCode-specific final shaping now lives in `packages/registry-cli/src/harnesses/opencode/build.ts`.
 - `.output/codex`: Codex home root with `AGENTS.md` from `system/system.md`, `config.toml`, `hooks.json`, `rules/`, and generated `skills/`, including every command packaged as a native skill that requires explicit invocation. Runtime files such as `auth.json` stay Codex-owned under `CODEX_HOME` instead of being registry-managed.
 - `.output/pi`: Pi agent root with `APPEND_SYSTEM.md` from `system/system.md`, `settings.json`, `prompts/`, and generated `skills/` (copied from source with template tags resolved). The Pi-specific shaping lives in `packages/registry-cli/src/harnesses/pi/build.ts`.
 - `.output/claude-code`: Claude Code config root matching the layout Claude Code expects at `CLAUDE_CONFIG_DIR`, with `CLAUDE.md` from `system/system.md`, `settings.json`, `keybindings.json`, `commands/`, and generated `skills/` (copied from source with template tags resolved). The Claude Code-specific shaping lives in `packages/registry-cli/src/harnesses/claude-code/build.ts`.
@@ -344,7 +350,7 @@ For local file-based OpenCode plugins that need runtime dependencies from this r
 
 The Codex harness compiles `.output/codex/`, which bootstrap applies to `${CODEX_HOME:-~/.codex}`.
 
-- `AGENTS.md` is a copy of `system/system.md`
+- `AGENTS.md` includes the rendered base from `system/system.md` and any enabled sections
 - set `AI_REGISTRY_CODEX_TRUSTED_DIRS` to a PATH-style list of folders (for example `~/development`) to trust every git checkout beneath them, including declared submodules; Codex matches trust by exact checkout path, so trusting a parent folder alone covers nothing below it. The entries go into the generated `config.toml` only, and trust Codex records itself, including `untrusted`, takes precedence
 - `config.toml` syncs both ways with `harnesses/codex/config.toml` on every build, keeping comments; trusted projects, hook trust, notices, and MCP credentials stay local to the machine
 - `skills/` contains Codex-only harness skills and every command as a native skill bundle, with template tags resolved; registry skills reach Codex through `~/.agents/skills`
@@ -357,7 +363,7 @@ The Codex harness compiles `.output/codex/`, which bootstrap applies to `${CODEX
 
 The Pi harness compiles `.output/pi/`, which bootstrap applies to `${PI_CODING_AGENT_DIR:-~/.pi/agent}`.
 
-- `APPEND_SYSTEM.md` is a copy of `system/system.md`
+- `APPEND_SYSTEM.md` includes the rendered base from `system/system.md` and any enabled sections
 - `prompts/` holds every registry command plus `harnesses/pi/prompts/`; a name collision stops the build
 - `skills/` holds Pi-only harness skills under `harnesses/pi/skills/` (grouped into `agent/` and `user/`), copied with template tags resolved; registry skills reach Pi through `~/.agents/skills`
 - `settings.json` syncs both ways with `harnesses/pi/settings.json`; `models.json`, `web-search.json`, and `extensions/` are copied when the harness ships them
@@ -379,7 +385,7 @@ The shared skills output `.output/agents/skills/` holds every registry skill, to
 
 The Claude Code harness compiles `.output/claude-code/`, which bootstrap applies to `${CLAUDE_CONFIG_DIR:-~/.claude}`.
 
-- `CLAUDE.md` is a copy of `system/system.md`; `commands/` holds every registry command
+- `CLAUDE.md` includes the rendered base from `system/system.md` and any enabled sections; `commands/` holds every registry command
 - per-project memory files and transcripts (`projects/`), session history, todo lists, file history, and installed plugins live in the real Claude Code home, never in the generated output
 - every file shipped under `harnesses/claude-code/` other than `skills/` is copied into the output root, so new native config surfaces such as `agents/` or `output-styles/` need no build changes
 - `skills/` holds every registry skill plus Claude Code-only harness skills under `harnesses/claude-code/skills/` (grouped into `agent/` and `user/`), copied with template tags resolved
@@ -393,7 +399,7 @@ Bootstrap also links generated Claude Code helpers into `~/.local/bin`:
 
 The Antigravity harness compiles `.output/antigravity/`, which bootstrap applies to `~/.gemini/config`, the global customization folder the Antigravity CLI (`agy`), app, and IDE read.
 
-- `AGENTS.md` is a copy of `system/system.md`; Antigravity loads it as a global rule
+- `AGENTS.md` includes the rendered base from `system/system.md` and any enabled sections; Antigravity loads it as a global rule
 - `skills/` holds every registry skill, because Antigravity reads neither `~/.agents/skills` nor `~/.claude/skills`, plus Antigravity-only harness skills under `harnesses/antigravity/skills/`, which win a name collision
 - every command ships as a skill named like its Codex counterpart (`command-<filename>` or its frontmatter `name`) with `disable-model-invocation: true`; the CLI turns each skill into a slash command, so `--brain-dump.md` runs as `/command-brain-dump`
 - `mcp_config.json` syncs both ways with `harnesses/antigravity/mcp_config.json`, but bootstrap writes its `mcpServers` entries into the live `~/.gemini/config/mcp_config.json` instead of linking it, because `agy mcp add` replaces a symlinked file with a regular one; servers added with `agy mcp add` are kept, and their `headers` and `env` stay local

@@ -5,9 +5,7 @@
   "plugin": [
     "file://<%- repo_root %>/vendor/opencode-context-inspector/src/index.ts"
   ],
-  "instructions": [
-    "<%- repo_root %>/system/system.md"
-  ],
+  "instructions": [],
   "mcp": {},
   "permission": {
     "question": "allow",

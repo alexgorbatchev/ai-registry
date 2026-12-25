@@ -56,6 +56,35 @@ describe("buildCommand settings sync", () => {
     await rm(tempDir, { recursive: true, force: true });
   });
 
+  it("retires the old OpenCode prompt reference while preserving extra instructions added by the user", async () => {
+    const build = () =>
+      buildCommand({ hasAutoConfirm: true, registryPaths, loadShellEnvironment: loadTestShellEnvironment });
+    const source = join(registryPaths.harnesses, "opencode/opencode.jsonc");
+    const live = join(registryPaths.output, "opencode/opencode.jsonc");
+    const current = await Bun.file(source).text();
+    await Bun.write(
+      source,
+      applySettingsChanges(
+        current,
+        [{ keyPath: ["instructions"], value: ["<%- repo_root %>/system/system.md"] }],
+        source,
+      ),
+    );
+    await build();
+    await Bun.write(
+      live,
+      applySettingsChanges(
+        await Bun.file(live).text(),
+        [{ keyPath: ["instructions"], value: [registryPaths.systemPrompt, "personal.md"] }],
+        live,
+      ),
+    );
+    await Bun.write(source, current);
+    await build();
+    expect(Bun.JSONC.parse(await Bun.file(live).text())).toHaveProperty("instructions", ["personal.md"]);
+    expect(await Bun.file(join(registryPaths.output, "opencode/AGENTS.md")).text()).toBe("Base prompt\n");
+  });
+
   it("syncs a harness-edited settings file into the registry without asking to overwrite", async () => {
     await buildCommand({ hasAutoConfirm: true, registryPaths, loadShellEnvironment: loadTestShellEnvironment });
     const livePath = join(registryPaths.output, "claude-code", "settings.json");

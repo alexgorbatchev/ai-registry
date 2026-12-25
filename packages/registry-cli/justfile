@@ -11,6 +11,12 @@ test_timeout := "120000"
 build *args:
     bun packages/registry-cli/src/bin/build.ts "$@"
 
+# Refresh system prompt sections and rebuild under the checkout lock
+[positional-arguments]
+[working-directory('../..')]
+refresh *args:
+    @bun packages/registry-cli/src/bin/build.ts --refresh "$@"
+
 # Install dependencies, build, and apply generated outputs to harness homes
 [positional-arguments]
 [working-directory('../..')]
@@ -73,9 +79,30 @@ typecheck:
 unused:
     bun run --bun ts-unused check tsconfig.json
 
-# Run the test suite
-test:
-    bash src/bin/run-tests.sh bun test --timeout={{ test_timeout }}
+# Run the test suite, optionally selecting test files or names
+[positional-arguments]
+test *args:
+    bash src/bin/run-tests.sh bun test --timeout={{ test_timeout }} "$@"
+
+# The CLI reads harness fixtures and spawns entry points that Bun cannot trace by import.
+[positional-arguments]
+test-affected base="main":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    base=$(git merge-base "$1" HEAD)
+    inputs=(. ../template-resolver ../../harnesses ../../package.json ../../bun.lock ../../tsconfig.json ../../justfile)
+    changes=$(git diff --no-renames --name-only "$base" -- "${inputs[@]}"; git ls-files --others --exclude-standard --full-name -- "${inputs[@]}")
+    if [[ -z "$changes" ]]; then
+        echo "No registry CLI tests affected."
+        exit 0
+    fi
+
+    if grep -qvE '^packages/registry-cli/src/(lib|commands|harnesses)/.+\.ts$' <<< "$changes" || ! git diff --quiet --no-renames --diff-filter=D "$base" -- "${inputs[@]}"; then
+        echo "Running all registry CLI tests with coverage for changes to shared inputs, subprocesses or removed files."
+        exec just coverage
+    fi
+    echo "Running registry CLI tests affected since $base."
+    bash src/bin/run-tests.sh bun test --timeout={{ test_timeout }} "--changed=$base"
 
 # Run tests with coverage and enforce the 90% line and function gate
 coverage:

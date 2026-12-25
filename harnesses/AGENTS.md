@@ -7,7 +7,7 @@ This directory contains source-of-truth harness overrides and maintenance notes 
 - Keep harness-specific behavior inside `harnesses/<name>/`.
 - Keep only what every installation of a harness needs here. An integration for one tool or service, such as its hook scripts and declarations, MCP servers, or links into a host application's folders, is a tool overlay under `tools/<name>/` (see the root `AGENTS.md`).
 - Only files under `harnesses/<name>/` are copied into that harness output during `just build`.
-- Shared repo-level system instruction fragments live under `system/`; they are referenced from harness configs, not copied verbatim into `.output/` unless a harness explicitly ships them. Each plugin receives `system/system.md` as `context.systemPromptPath` and copies it into its native memory file with `buildSupport.stageSourcePath(...)`, so generated edits recover into that source.
+- Stage `context.systemPromptPath` into each harness's native memory file with `buildSupport.stageSourcePath(...)`. This maps edits back to `system/system.md`. The shared build appends [dynamic sections](../docs/internal/references/registry-generation.md#system-injectors) after rendering the base.
 - Do not place repo-only maintenance notes inside a harness subdirectory unless they are intentionally meant to ship into generated output.
 - If a unified harness needs custom output shaping beyond raw file copying, put the repo-local build plugin at `packages/registry-cli/src/harnesses/<name>/build.ts`.
 - Never create runtime state (session stores, logs, todo lists, databases) in generated output. Each harness home is a real directory outside the repository that bootstrap fills with links to the harness output's managed entries; the harness writes its runtime state there directly (see Harness Homes in the [state and bootstrap contracts](../docs/internal/references/registry-state-and-bootstrap.md#harness-homes)). Return exactly one home target per harness from `getBootstrapTargets()`, sourced from `.output/<target>/`.
@@ -72,7 +72,7 @@ Harnesses are only built into `.output/` when they provide `packages/registry-cl
 - `opencode.jsonc` is a synced settings file: OpenCode's config updates and `mcp add`/`mcp auth` edits flow back into `harnesses/opencode/opencode.jsonc`, with absolute repository paths written back as `<%- repo_root %>` tags and comments preserved. `mcp.*.headers` and `mcp.*.environment` are live-only because `mcp add --header` and `--env` store their values literally.
 - `tui.json` is a synced settings file: TUI plugins and settings that installers add flow back into `harnesses/opencode/tui.json` on the next build.
 - Keep the OpenCode unified-output plugin in `packages/registry-cli/src/harnesses/opencode/build.ts`.
-- The OpenCode build generates no agents. OpenCode's built-in agents load the shared system prompt through the `instructions` entry for `system/system.md` in `opencode.jsonc`; keep that entry.
+- OpenCode loads the generated global `AGENTS.md`. Keep `system/system.md` out of `opencode.jsonc`'s `instructions` list to avoid loading the base prompt twice. Preserve additional user instructions. The build generates no agents.
 - Prefer direct package specs such as `name@version`.
 - For unpublished plugins, use a pinned Git spec or a direct `file://...` spec.
 - If a local file plugin needs runtime dependencies from the repo install, vendor the package under `vendor/<name>/` as a Bun workspace and point `opencode.jsonc` at `file://<%- repo_root %>/vendor/<name>/...`.

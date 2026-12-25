@@ -1,10 +1,10 @@
 ---
 name: ai-registry-integration
-description: Use when creating, reviewing, or modifying skills, commands, the shared system prompt, harness overrides, vendored skills, or related registry documentation in this repository.
+description: Use when creating, reviewing, or modifying skills, commands, the shared system prompt, dynamic prompt sections, harness overrides, vendored skills, or related registry documentation in this repository.
 author: alexgorbatchev
 metadata:
   created_on: 2026-04-17 21:08
-  last_modified: 2026-12-21 09:12
+  last_modified: 2026-12-25 07:35
   status: current
 ---
 
@@ -16,7 +16,7 @@ Before changing asset placement, generation, state synchronization/bootstrap, or
 
 - `skills/agent/` (agent-invokable) and `skills/user/` (user-invokable only) under `skills_dir`
 - `commands/` under `commands_dir` (manual, user-invokable-only prompts; every harness ships every command)
-- `system/system.md` beneath `repo_root` (shared system prompt: Codex and Antigravity `AGENTS.md`, Pi `APPEND_SYSTEM.md`, Claude Code `CLAUDE.md`, OpenCode `instructions` in `harnesses/opencode/opencode.jsonc`)
+- `system/system.md` beneath `repo_root` supplies the base prompt. For dynamic sections, read System Injectors in `<%- repo_root %>/docs/internal/references/registry-generation.md` before editing the owning overlay's `injectors/<id>.ts`. Verify the rendered section with `just refresh <id>` and check that an offline `just build` preserves it.
 - `harnesses/<target>/` (`opencode`, `codex`, `pi`, `claude-code`, `antigravity`), shared guidance in `<%- repo_root %>/harnesses/AGENTS.md`, and unified build plugins in `packages/registry-cli/src/harnesses/<target>/build.ts`
 - `tools/<name>/` (public checked-in tool overlays)
 - `packages/<package-name>/` (publishable standalone packages) and `vendor/<name>/` (vendored third-party code packages needing Bun workspace installs)
@@ -66,7 +66,7 @@ Before changing asset placement, generation, state synchronization/bootstrap, or
 
 ## Private and Tool Overlays
 
-- **Private overlays (`AI_REGISTRY_OVERLAY`):** PATH-style list (`:` Linux/macOS, `;` Windows) in shell config or git-ignored `.env` mirroring `skills/`, `commands/`, `harnesses/`. Home and registry-relative paths expand; empty entries are ignored; missing paths warn and skip; duplicates keep last occurrence. Merges left to right replacing complete skill/command bundles (inspect skill conflict notes; preserve harness override precedence). `overlay_dir` identifies the last active overlay; use `file_dir` for resources in other overlays.
+- **Private overlays (`AI_REGISTRY_OVERLAY`):** PATH-style list (`:` Linux/macOS, `;` Windows) in shell config or git-ignored `.env` mirroring `skills/`, `commands/`, `harnesses/` and optionally shipping `injectors/`. Home and registry-relative paths expand; empty entries are ignored; missing paths warn and skip; duplicates keep last occurrence. Merges left to right replacing complete skill/command bundles (inspect skill conflict notes; preserve harness override precedence). `overlay_dir` identifies the last active overlay; use `file_dir` for resources in other overlays.
 - **Settings layering & Claude Code MCP:** Overlay `harnesses/<path>` files deep-merge over matching public synced settings files (objects per key, lists append missing items, other values replace; unmatched harness files fail the build). Settings sync writes each harness edit to the layer defining the longest key path (later layers win ties), removes deleted keys from every defining layer, and splits changed lists so each layer keeps its items while added items go to the last non-tool layer. Declare Claude Code MCP servers in `harnesses/claude-code/claude.json` (`mcpServers` only; private servers in overlay copy): `just build` renders them and `just bootstrap` writes declared entries into global `.claude.json`, leaving other keys and Claude Code-added servers alone. Apply the same recovery rules to overlay-backed generated files.
 - **Tool overlays (`tools/<name>/`):** Public checked-in overlays for trial third-party tools and for every integration with one tool or service (`skills/`, `commands/`, `hooks/` scripts shipped into `~/.claude/hooks/`, `harnesses/<target>/skills/`, `harnesses/<path>` settings layers holding only the tool's own entries, `tool.json` `links` into host application folders); never put such hook scripts or declarations, MCP servers, or host links in `harnesses/<target>/` or registry-cli harness build code. Layer after public sources and before private overlays; deleting the directory removes everything on the next build. Test a tool's scripts with a `justfile` in its directory, reached by root recipes through `just tools <recipe>`. List identifying markers (e.g., install dir) under `owns` and files the tool's own installer creates (missing paths skip the overlay) under `requires` in `tools/<name>/tool.json` so settings sync routes matching harness/installer edits into the tool overlay (creating missing files) instead of public source, reversing `$HOME` through `env` (use `file_dir`/`repo_root`/`env` for machine paths; keep private details in private overlays). To onboard a tool:
   1. Write `tools/<name>/tool.json` with `owns` and `requires` before running setup.

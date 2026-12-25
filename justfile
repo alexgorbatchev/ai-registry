@@ -26,6 +26,11 @@ typecheck:
 build *args: typecheck
     just registry-cli build "$@"
 
+# Refresh enabled system prompt injectors, optionally selecting names
+[positional-arguments]
+refresh *args:
+    @just registry-cli refresh "$@"
+
 # Install dependencies, build, and apply generated outputs to harness homes
 [positional-arguments]
 bootstrap *args:

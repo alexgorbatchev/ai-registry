@@ -36,6 +36,7 @@ async function emulateBootstrap(repositoryDir: string, environment: NodeJS.Proce
   await writeTestFile(join(outputDir, "claude-code", "settings.json"), "{}\n");
   await writeTestFile(join(outputDir, "pi", "APPEND_SYSTEM.md"), "system\n");
   await writeTestFile(join(outputDir, "opencode", "opencode.jsonc"), "{}\n");
+  await writeTestFile(join(outputDir, "opencode", "AGENTS.md"), "system\n");
   for (const scriptName of PUBLIC_SCRIPTS) {
     await writeTestFile(join(outputDir, "bin", scriptName), "#!/usr/bin/env bash\n");
     await link(join(outputDir, "bin", scriptName), join(homeDir, ".local", "bin", scriptName));
@@ -44,6 +45,10 @@ async function emulateBootstrap(repositoryDir: string, environment: NodeJS.Proce
   await link(
     join(outputDir, "opencode", "opencode.jsonc"),
     join(environment.XDG_CONFIG_HOME ?? "", "opencode", "opencode.jsonc"),
+  );
+  await link(
+    join(outputDir, "opencode", "AGENTS.md"),
+    join(environment.XDG_CONFIG_HOME ?? "", "opencode", "AGENTS.md"),
   );
   await link(join(outputDir, "claude-code", "CLAUDE.md"), join(claudeHome, "CLAUDE.md"));
   await link(join(outputDir, "claude-code", "settings.json"), join(claudeHome, "settings.json"));

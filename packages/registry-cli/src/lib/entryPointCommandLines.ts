@@ -1,5 +1,12 @@
 import type { ICommandLineSpec } from "./readCommandLine";
 
+// The refresh recipe invokes the build entry point under the same checkout lock.
+export const REFRESH_COMMAND_LINE: ICommandLineSpec = {
+  usage: "just refresh [injector...]",
+  description: "Refresh system prompt sections and rebuild the generated harness outputs.",
+  positionals: "injector...  Enabled injector names (default: all)",
+};
+
 // Command lines of the `src/bin/` entry points that change files, Git state, or harness homes,
 // keyed by entry point file name. Each entry point reads its arguments with `readCommandLine`
 // before doing any work, so `--help` and invalid arguments never start a command.

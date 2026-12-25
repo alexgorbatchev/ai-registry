@@ -35,6 +35,7 @@ import {
 import { isOutputRenderedFor, isSettingsStateFor } from "../lib/outputCheckoutRoot";
 import { readGeneratedOutputManifest } from "../lib/readGeneratedOutputManifest";
 import { reverseTemplateContent } from "../lib/reverseTemplateContent";
+import { discoverInjectors, injectSystemSections } from "../lib/systemInjectors";
 import { isUserSkillPath, removeDisableModelInvocation, updateSkillName } from "../lib/userSkillUtils";
 import { resolveBuildHostname } from "../lib/resolveBuildHostname";
 import { parseSkillName } from "../lib/resolveSkillVariant";
@@ -74,6 +75,7 @@ export async function syncBackModifiedFiles(
   previousSourceChecksums: Record<string, string> = {},
   saveSource: (path: string, content: string, originalContent: string) => Promise<void> = saveRecoveredSource,
   canRecoverEdits = true,
+  previousSuffixes: Record<string, string> = {},
 ): Promise<boolean> {
   const stagedEntries = await collectGeneratedOutputEntries(nextOutputDir);
   const recoveryBySource = new Map<string, IGeneratedEditRecovery>();
@@ -104,7 +106,14 @@ export async function syncBackModifiedFiles(
     const decoder = new TextDecoder("utf-8", { fatal: true });
     const originalSource = decoder.decode(await Bun.file(nextSource).bytes());
     const stagedContent = decoder.decode(await Bun.file(nextOutputPath).bytes());
-    const modifiedContent = decoder.decode(await Bun.file(modifiedOutputPath).bytes());
+    const generatedContent = decoder.decode(await Bun.file(modifiedOutputPath).bytes());
+    const suffix = previousSuffixes[entry.path] ?? "";
+    const modifiedContent = generatedContent.slice(0, generatedContent.length - suffix.length);
+    if (!generatedContent.endsWith(suffix) || (suffix && modifiedContent.includes(suffix.trim()))) {
+      throw new Error(
+        `Cannot recover ${entry.path}: a generated section was edited or moved. Restore it before retrying or edit the base prompt directly.`,
+      );
+    }
     if (modifiedContent === stagedContent) continue;
     {
       let sourceTemplate = originalSource;
@@ -124,7 +133,10 @@ export async function syncBackModifiedFiles(
         `Cannot recover ${entry.path}: no verified file baseline. Preserve the generated edit and restore or reconcile the manifest before retrying.`,
       );
     }
-    if (baseline.checksum !== stagedEntry.checksum) {
+    const expectedChecksum = suffix
+      ? new Bun.CryptoHasher("sha256").update(stagedContent + suffix).digest("hex")
+      : stagedEntry.checksum;
+    if (baseline.checksum !== expectedChecksum) {
       throw new Error(
         `Cannot recover ${entry.path}: source ${nextSource} and generated output both changed. Preserve both versions and reconcile their edits before retrying.`,
       );
@@ -248,7 +260,15 @@ export async function assertGeneratedOutputsAreSafeToReplace(
   }
 
   const currentEntries = await collectGeneratedOutputEntries(outputDir, unmanagedPaths);
-  const drift = getGeneratedOutputDrift(manifest, currentEntries, unmanagedPaths);
+  const drift = getGeneratedOutputDrift(manifest, currentEntries, unmanagedPaths).filter(({ path, reason }) => {
+    const pending = manifest.pendingSystemPrompts?.[path];
+    if (!pending || reason !== "modified") return true;
+    const current = currentEntries[path];
+    if (current.kind === "file" && current.checksum === pending) return false;
+    throw new Error(
+      `Cannot recover ${path}: prompt edited during an interrupted refresh. Preserve its edits and restore the generated copy before retrying.`,
+    );
+  });
   return syncBackModifiedFiles(
     drift,
     outputDir,
@@ -260,7 +280,14 @@ export async function assertGeneratedOutputsAreSafeToReplace(
     manifest.sourceChecksums,
     undefined,
     canRecoverEdits,
+    manifest.systemPromptSuffixes,
   );
+}
+
+async function saveManifest(outputDir: string, stagingDir: string, manifest: IGeneratedOutputManifest): Promise<void> {
+  const staged = join(stagingDir, GENERATED_OUTPUT_MANIFEST_NAME);
+  await writeFile(staged, `${JSON.stringify(manifest, null, 2)}\n`, "utf-8");
+  await rename(staged, join(outputDir, GENERATED_OUTPUT_MANIFEST_NAME));
 }
 
 async function writeGeneratedOutputManifest(
@@ -271,8 +298,10 @@ async function writeGeneratedOutputManifest(
   sourceChecksums: Map<string, string>,
   syncedFilePaths: readonly string[],
   root: string,
+  systemPromptSuffixes: Record<string, string>,
 ): Promise<void> {
   const manifest = createGeneratedOutputManifest(managedEntries);
+  if (Object.keys(systemPromptSuffixes).length) manifest.systemPromptSuffixes = systemPromptSuffixes;
   manifest.root = root;
   manifest.syncedFilePaths = [...syncedFilePaths].sort();
   const sourcePaths: Record<string, string> = Object.fromEntries(
@@ -288,7 +317,7 @@ async function writeGeneratedOutputManifest(
     }),
   );
 
-  await writeFile(join(outputDir, GENERATED_OUTPUT_MANIFEST_NAME), `${JSON.stringify(manifest, null, 2)}\n`, "utf-8");
+  await saveManifest(outputDir, stagingDir, manifest);
   await rm(join(outputDir, LEGACY_GENERATED_OUTPUT_MANIFEST_NAME), { force: true });
 }
 
@@ -300,15 +329,20 @@ interface IBuildOptions {
   hasAutoConfirm: boolean;
   registryPaths?: IRegistryPaths;
   loadShellEnvironment?: ILoadShellEnvironment;
+  refresh?: string[];
+  scheduled?: boolean;
 }
 
 async function buildOutputs(options: IBuildOptions, canRecoverEdits: boolean): Promise<void> {
-  console.log("🚀 Building Unified Agent Outputs...");
+  const manualRefresh = options.refresh !== undefined && !options.scheduled;
+  const log = manualRefresh ? () => undefined : console.log;
+  log("🚀 Building Unified Agent Outputs...");
   const buildHostname = resolveBuildHostname(process.env.AI_REGISTRY_HOSTNAME, hostname());
   const { root, tools, overlays, output, harnesses, skills, commands, systemPrompt, temp, state } =
-    options.registryPaths ?? getRegistryPaths();
+    options.registryPaths ?? getRegistryPaths(log);
   // Tool overlays layer first so private overlays can still override them.
   const layeredOverlays = [...tools, ...overlays];
+  const injectorPaths = await discoverInjectors(layeredOverlays, options.refresh);
 
   const GENERATED_OUTPUT_STAGING_DIR = join(temp, "generated-output-staging");
   const TEMPLATE_CONTEXT = {
@@ -320,13 +354,13 @@ async function buildOutputs(options: IBuildOptions, canRecoverEdits: boolean): P
   } as const;
 
   for (const tool of tools) {
-    console.log(`🧰 Using tool overlay: ${tool}`);
+    log(`🧰 Using tool overlay: ${tool}`);
   }
   for (const overlay of overlays) {
-    console.log(`📦 Using overlay: ${overlay}`);
+    log(`📦 Using overlay: ${overlay}`);
   }
 
-  console.log();
+  log();
 
   const existingManifest = await readGeneratedOutputManifest(output);
 
@@ -360,9 +394,7 @@ async function buildOutputs(options: IBuildOptions, canRecoverEdits: boolean): P
   ]);
 
   for (const conflict of resolvedSkills.conflicts) {
-    console.log(
-      `NOTE: Skill "${conflict.name}" conflict: ${conflict.selectedSource} replaces ${conflict.previousSource}`,
-    );
+    log(`NOTE: Skill "${conflict.name}" conflict: ${conflict.selectedSource} replaces ${conflict.previousSource}`);
   }
 
   const assets: IRegistryAssets = {
@@ -379,16 +411,17 @@ async function buildOutputs(options: IBuildOptions, canRecoverEdits: boolean): P
     const overlaySkillNames = assets.skills.filter((name) => isOverlaySource(assets.skillSourcePaths[name]));
     const overlayCommandNames = assets.commands.filter((name) => isOverlaySource(assets.commandSourcePaths[name]));
     if (overlaySkillNames.length > 0) {
-      console.log(`   ↳ overlay skills (${overlaySkillNames.length}): ${overlaySkillNames.join(", ")}`);
+      log(`   ↳ overlay skills (${overlaySkillNames.length}): ${overlaySkillNames.join(", ")}`);
     }
     if (overlayCommandNames.length > 0) {
-      console.log(`   ↳ overlay commands (${overlayCommandNames.length}): ${overlayCommandNames.join(", ")}`);
+      log(`   ↳ overlay commands (${overlayCommandNames.length}): ${overlayCommandNames.join(", ")}`);
     }
   }
 
-  console.log("🧩 Building harness outputs...");
+  log("🧩 Building harness outputs...");
   for (const unifiedHarnessPlugin of unifiedHarnessPlugins) {
     await unifiedHarnessPlugin.buildOutput({
+      log,
       harnessDir: join(harnesses, unifiedHarnessPlugin.target),
       overlayDirs: layeredOverlays,
       outputDir: GENERATED_OUTPUT_STAGING_DIR,
@@ -406,7 +439,7 @@ async function buildOutputs(options: IBuildOptions, canRecoverEdits: boolean): P
     sourcePathByOutputPath,
     templateEnvironment,
   );
-  console.log("   ✅ Successfully compiled unified outputs!");
+  log("   ✅ Successfully compiled unified outputs!");
 
   const syncedSettingsFiles = settingsSyncRegistry.getSyncedSettingsFiles();
   const syncedFilePaths = syncedSettingsFiles.map((file) => file.relativePath);
@@ -427,7 +460,7 @@ async function buildOutputs(options: IBuildOptions, canRecoverEdits: boolean): P
       applyTemplateVariables(content, sourcePath, TEMPLATE_CONTEXT, templateEnvironment),
   });
   for (const [relativePath, layers] of overlayLayers) {
-    console.log(`   ↳ overlay settings for ${relativePath}: ${layers.map((layer) => layer.sourcePath).join(", ")}`);
+    log(`   ↳ overlay settings for ${relativePath}: ${layers.map((layer) => layer.sourcePath).join(", ")}`);
   }
 
   // An output or merge base rendered for another checkout root (copied into a worktree,
@@ -465,7 +498,7 @@ async function buildOutputs(options: IBuildOptions, canRecoverEdits: boolean): P
     liveFilesAreForeign: isForeignOutput,
     ignoreBases: isForeignOutput || isSettingsStateOwn === false,
   };
-  await validateStagedSettingsFiles(settingsSyncOptions);
+  const settings = await validateStagedSettingsFiles(settingsSyncOptions);
   for (const [sourcePath, checksum] of sourceChecksums) {
     const currentChecksum = new Bun.CryptoHasher("sha256").update(await Bun.file(sourcePath).bytes()).digest("hex");
     if (currentChecksum !== checksum) {
@@ -489,8 +522,32 @@ async function buildOutputs(options: IBuildOptions, canRecoverEdits: boolean): P
     return;
   }
 
+  const prompts = [...currentSourcePaths].filter(([, source]) => source === systemPrompt).map(([path]) => path);
+  const { suffixes, refreshed, failures } = await injectSystemSections({
+    root,
+    paths: injectorPaths,
+    state,
+    stagingDir: GENERATED_OUTPUT_STAGING_DIR,
+    prompts,
+    settings,
+    refresh: options.refresh,
+  });
   const nextManagedEntries = await collectGeneratedOutputEntries(GENERATED_OUTPUT_STAGING_DIR, unmanagedPaths);
 
+  // Record both sides of an interrupted refresh before replacing any prompt.
+  // On retry, only an exact generated copy may bypass edit recovery.
+  if (existingManifest && !isForeignOutput) {
+    const pending = { ...existingManifest.pendingSystemPrompts };
+    for (const path of prompts) {
+      const entry = nextManagedEntries[path];
+      if (entry.kind === "file" && suffixes[path] !== existingManifest.systemPromptSuffixes?.[path]) {
+        pending[path] = entry.checksum;
+      }
+    }
+    if (Object.keys(pending).length) {
+      await saveManifest(output, GENERATED_OUTPUT_STAGING_DIR, { ...existingManifest, pendingSystemPrompts: pending });
+    }
+  }
   await syncManagedGeneratedOutputs({
     nextEntries: nextManagedEntries,
     nextOutputDir: GENERATED_OUTPUT_STAGING_DIR,
@@ -508,8 +565,23 @@ async function buildOutputs(options: IBuildOptions, canRecoverEdits: boolean): P
     sourceChecksums,
     linkedSyncedFilePaths,
     root,
+    suffixes,
   );
   await rm(GENERATED_OUTPUT_STAGING_DIR, { recursive: true, force: true });
+
+  if (failures.length) {
+    if (manualRefresh) throw new Error(failures.join("\n"));
+    for (const warning of failures) console.warn(warning);
+  }
+  if (manualRefresh || (options.scheduled && refreshed.length && !failures.length)) {
+    const count = Object.keys(suffixes).length;
+    console.log(
+      refreshed.length
+        ? `Refreshed ${refreshed.join(", ")}. ${count} system prompt${count === 1 ? " includes" : "s include"} generated sections.`
+        : "No system injectors are connected.",
+    );
+    if (manualRefresh) return;
+  }
 
   console.log("\n🎉 Unified configuration ready!");
   console.log("\nGenerated harness outputs:");

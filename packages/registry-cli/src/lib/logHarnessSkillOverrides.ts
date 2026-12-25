@@ -7,7 +7,7 @@ import { readHarnessSkillEntries } from "./userSkillUtils";
 export async function logHarnessSkillOverrides(
   context: IHarnessBuildContext,
   targetName: string,
-  logger: (message: string) => void = console.log,
+  logger: (message: string) => void = context.log ?? console.log,
 ): Promise<string[]> {
   const globalSkillsDir = context.templateContext.skills_dir;
   const overlaySkillsDirs = (context.overlayDirs ?? []).map((overlay) => join(overlay, "skills"));

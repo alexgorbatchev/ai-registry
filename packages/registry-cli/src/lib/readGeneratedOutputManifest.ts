@@ -46,6 +46,8 @@ function isGeneratedOutputManifest(value: unknown): value is IGeneratedOutputMan
   const syncedFilePaths = getObjectValue(value, "syncedFilePaths");
   const sourcePaths = getObjectValue(value, "sourcePaths");
   const sourceChecksums = getObjectValue(value, "sourceChecksums");
+  const systemPromptSuffixes = getObjectValue(value, "systemPromptSuffixes");
+  const pendingSystemPrompts = getObjectValue(value, "pendingSystemPrompts");
   const root = getObjectValue(value, "root");
   return (
     version === GENERATED_OUTPUT_MANIFEST_VERSION &&
@@ -55,6 +57,8 @@ function isGeneratedOutputManifest(value: unknown): value is IGeneratedOutputMan
     (syncedFilePaths === undefined ||
       (Array.isArray(syncedFilePaths) && syncedFilePaths.every((path) => typeof path === "string"))) &&
     (sourcePaths === undefined || isStringRecord(sourcePaths)) &&
+    (systemPromptSuffixes === undefined || isStringRecord(systemPromptSuffixes)) &&
+    (pendingSystemPrompts === undefined || isStringRecord(pendingSystemPrompts)) &&
     (sourceChecksums === undefined || isStringRecord(sourceChecksums))
   );
 }

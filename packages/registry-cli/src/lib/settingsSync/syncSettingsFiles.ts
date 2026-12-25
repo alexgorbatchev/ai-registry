@@ -128,35 +128,22 @@ async function writeSourceChanges(
   return writtenSourcePaths;
 }
 
-// Returns the registry source files the sync wrote harness changes into.
-async function syncSettingsFile(
+// Read the same three-way merge for prompt injectors and settings sync. Only the
+// sync phase may write files, after generated edits pass recovery preflight.
+async function resolveSettingsFile(
   file: ISyncedSettingsFile,
   layers: ISettingsSourceLayer[],
   options: ISyncSettingsFilesOptions,
-  foreignDir: string,
-): Promise<string[]> {
+) {
   const livePath = join(options.outputDir, file.relativePath);
   // Recorded as JSON whatever the settings format, so the extension says how to read it.
   const basePath = join(options.stateDir, `${file.relativePath}.json`);
   const layerValues = layers.map((layer) => parseSettingsText(layer.renderedText, layer.sourcePath));
   const source = mergeSettingsLayers(layerValues);
 
-  await mkdir(dirname(basePath), { recursive: true });
-  await replaceSymlinkWithFile(livePath);
-
-  if (options.liveFilesAreForeign && existsSync(livePath)) {
-    const keptPath = join(foreignDir, file.relativePath);
-    await mkdir(dirname(keptPath), { recursive: true });
-    await copyFile(livePath, keptPath);
-    console.warn(
-      `  - ⚠️ ${file.relativePath} was rendered for another checkout; installed it fresh from the registry and kept the previous file at ${keptPath}`,
-    );
-    await rm(livePath);
-  }
-
   // A first build installs the rendered public source with the overlays merged over it,
   // still merged so that source entries conditioned on harness-written tables are left out.
-  const hasLiveFile = existsSync(livePath);
+  const hasLiveFile = !options.liveFilesAreForeign && existsSync(livePath);
   const [publicLayer] = layers;
   const [publicValue] = layerValues;
   const initialLiveText =
@@ -177,6 +164,34 @@ async function syncSettingsFile(
     sourceJsonObjects: file.sourceJsonObjects,
   });
 
+  return { livePath, basePath, layerValues, source, hasLiveFile, liveText, live, result };
+}
+
+// Returns the registry source files the sync wrote harness changes into.
+async function syncSettingsFile(
+  file: ISyncedSettingsFile,
+  layers: ISettingsSourceLayer[],
+  options: ISyncSettingsFilesOptions,
+  foreignDir: string,
+): Promise<string[]> {
+  const { livePath, basePath, layerValues, source, hasLiveFile, liveText, live, result } = await resolveSettingsFile(
+    file,
+    layers,
+    options,
+  );
+  await mkdir(dirname(basePath), { recursive: true });
+  await replaceSymlinkWithFile(livePath);
+
+  if (options.liveFilesAreForeign && existsSync(livePath)) {
+    const keptPath = join(foreignDir, file.relativePath);
+    await mkdir(dirname(keptPath), { recursive: true });
+    await copyFile(livePath, keptPath);
+    console.warn(
+      `  - ⚠️ ${file.relativePath} was rendered for another checkout; installed it fresh from the registry and kept the previous file at ${keptPath}`,
+    );
+    await rm(livePath);
+  }
+
   const nextLiveText = applySettingsChanges(liveText, listSettingsChanges(live, result.liveValue), livePath);
   if (!hasLiveFile || nextLiveText !== liveText) {
     await mkdir(dirname(livePath), { recursive: true });
@@ -196,12 +211,16 @@ async function syncSettingsFile(
 
 // Parses every staged settings file so a broken registry source stops the build
 // before any generated output is replaced.
-export async function validateStagedSettingsFiles(options: ISyncSettingsFilesOptions): Promise<void> {
+export async function validateStagedSettingsFiles(
+  options: ISyncSettingsFilesOptions,
+): Promise<Map<string, IJsonObject>> {
+  const settings = new Map<string, IJsonObject>();
   for (const file of options.syncedSettingsFiles) {
-    for (const layer of await getSourceLayers(file, options)) {
-      parseSettingsText(layer.renderedText, layer.sourcePath);
-    }
+    const layers = await getSourceLayers(file, options);
+    const { result } = await resolveSettingsFile(file, layers, options);
+    settings.set(file.relativePath, result.liveValue);
   }
+  return settings;
 }
 
 // Reconciles every synced settings file after the managed outputs are in place:

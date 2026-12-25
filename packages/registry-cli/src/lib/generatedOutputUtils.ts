@@ -26,6 +26,10 @@ export interface IGeneratedOutputManifest {
   syncedFilePaths?: string[];
   sourcePaths?: Record<string, string>;
   sourceChecksums?: Record<string, string>;
+  // Keep the exact boundary for recovering edits to the base prompt across refreshes.
+  systemPromptSuffixes?: Record<string, string>;
+  // A build can stop after installing a section but before saving its final manifest.
+  pendingSystemPrompts?: Record<string, string>;
 }
 
 export interface IGeneratedOutputDrift {
@@ -330,6 +334,16 @@ export async function syncManagedGeneratedOutputs(options: ISyncManagedGenerated
 
   for (const nextPath of nextPaths) {
     const nextEntry = options.nextEntries[nextPath];
+    const current = options.expectedCurrentEntries?.[nextPath];
+    // A scheduled refresh often leaves every prompt and skill unchanged. Keep
+    // those files in place so readers never see them disappear and reappear.
+    if (nextEntry.kind === "file" && current?.kind === "file" && current.checksum === nextEntry.checksum) {
+      const [live, staged] = await Promise.all([
+        lstat(resolveManifestPath(options.outputDir, nextPath)),
+        lstat(resolveManifestPath(options.nextOutputDir, nextPath)),
+      ]);
+      if (live.mode === staged.mode && live.nlink === 1) continue;
+    }
     await writeManagedEntry(options.nextOutputDir, options.outputDir, nextPath, nextEntry);
   }
 }

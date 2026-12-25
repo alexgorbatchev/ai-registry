@@ -59,6 +59,7 @@ export type IBuildSupport = {
 };
 
 export type IHarnessBuildContext = {
+  log?: (message: string) => void;
   harnessDir: string;
   overlayDirs: string[];
   outputDir: string;

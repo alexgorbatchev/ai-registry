@@ -130,6 +130,7 @@ export async function smokeBootstrapCommand(
     await assertRealDirectory(OPENCODE_TARGET);
     await assertFileContent(join(OPENCODE_TARGET, "existing.txt"), "existing opencode data\n");
     await assertSymlinkTarget(join(OPENCODE_TARGET, "opencode.jsonc"), join(OPENCODE_SOURCE, "opencode.jsonc"));
+    await assertSymlinkTarget(join(OPENCODE_TARGET, "AGENTS.md"), join(OPENCODE_SOURCE, "AGENTS.md"));
     await assertNoBackups(CONFIG_HOME, "opencode.backup-");
     await assertRealDirectory(CLAUDE_CODE_TARGET);
     await assertFileContent(join(CLAUDE_CODE_TARGET, "existing.txt"), "existing claude code data\n");

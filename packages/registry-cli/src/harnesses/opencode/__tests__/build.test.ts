@@ -34,6 +34,7 @@ async function writeTestFile(rootDir: string, relativePath: string, content: str
 }
 
 async function writeHarnessFixture(repositoryRoot: string): Promise<void> {
+  await writeTestFile(repositoryRoot, "system/system.md", "Follow the repo guidance.\n");
   await writeTestFile(repositoryRoot, "harnesses/opencode/.registry-ignore", "./skills/\n");
   await writeTestFile(
     repositoryRoot,
@@ -103,7 +104,14 @@ describe("OpenCode harness build plugin", () => {
     await buildOutput(repositoryRoot, { skills: ["shared-skill"], commands: ["review.md"] });
 
     const outputDir = join(repositoryRoot, ".output", "opencode");
-    expect((await readdir(outputDir)).sort()).toEqual(["commands", "opencode.jsonc", "skills", "tui.json"]);
+    expect((await readdir(outputDir)).sort()).toEqual([
+      "AGENTS.md",
+      "commands",
+      "opencode.jsonc",
+      "skills",
+      "tui.json",
+    ]);
+    expect(await readFile(join(outputDir, "AGENTS.md"), "utf-8")).toBe("Follow the repo guidance.\n");
     expect(existsSync(join(outputDir, "agents"))).toBe(false);
     expect((await readdir(join(outputDir, "commands"))).sort()).toEqual(["harness.md", "review.md"]);
     expect((await lstat(join(outputDir, "skills", "harness-skill", "SKILL.md"))).isSymbolicLink()).toBe(false);

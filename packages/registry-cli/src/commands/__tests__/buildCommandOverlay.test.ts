@@ -66,6 +66,102 @@ describe("buildCommand with overlay", () => {
     await rm(tempDir, { recursive: true, force: true });
   });
 
+  it("never imports a private section after a build is interrupted during settings sync", async () => {
+    const options = { hasAutoConfirm: true, registryPaths, loadShellEnvironment: loadTestShellEnvironment };
+    await buildCommand(options);
+    await Bun.write(
+      join(overlayDir, "injectors", "inventory.ts"),
+      'export default { connect: () => ({}), refresh: async () => ["private"], render: names => names.join(", ") };',
+    );
+    const settingsDir = join(registryPaths.state, "settings-sync", "codex");
+    const prompt = join(registryPaths.output, "codex/AGENTS.md");
+    await rename(settingsDir, settingsDir + ".original");
+    await Bun.write(settingsDir, "blocked");
+    await expect(buildCommand({ ...options, refresh: [] })).rejects.toThrow();
+    expect(await Bun.file(prompt).text()).toBe("Base prompt\n\nprivate\n");
+    await rm(settingsDir);
+    await rename(settingsDir + ".original", settingsDir);
+    await Bun.write(prompt, "Edited while interrupted\n\nprivate\n");
+    await expect(buildCommand(options)).rejects.toThrow("edited during an interrupted refresh");
+    expect(await Bun.file(registryPaths.systemPrompt).text()).toBe("Base prompt\n");
+    await Bun.write(prompt, "Base prompt\n\nprivate\n");
+    await buildCommand(options);
+    expect(await Bun.file(registryPaths.systemPrompt).text()).toBe("Base prompt\n");
+    expect(await Bun.file(prompt).text()).toBe("Base prompt\n\nprivate\n");
+  });
+
+  it("refreshes an overlay section once for all five prompts, then recovers only edits to the base", async () => {
+    const promptFiles = [
+      "antigravity/AGENTS.md",
+      "claude-code/CLAUDE.md",
+      "codex/AGENTS.md",
+      "opencode/AGENTS.md",
+      "pi/APPEND_SYSTEM.md",
+    ];
+    const prompts = () => Promise.all(promptFiles.map((path) => Bun.file(join(registryPaths.output, path)).text()));
+    const build = (refresh?: string[]) =>
+      buildCommand({ hasAutoConfirm: true, registryPaths, loadShellEnvironment: loadTestShellEnvironment, refresh });
+    const section = "\n## Inventory\n\nAvailable items: a, b.\n";
+    await Bun.write(
+      join(overlayDir, "injectors", "inventory.ts"),
+      `
+      let calls = 0;
+      export default {
+        connect: () => ({account: "local"}),
+        refresh: async () => ++calls === 1 ? ["a", "b"] : ["unwanted"],
+        render: items => "## Inventory\\n\\nAvailable items: " + items.join(", ") + ".",
+      };
+    `,
+    );
+    await build();
+    expect(await prompts()).toEqual(promptFiles.map(() => "Base prompt\n"));
+    await build(["inventory"]);
+    expect(await prompts()).toEqual(promptFiles.map(() => "Base prompt\n" + section));
+    const edited = join(registryPaths.output, "codex/AGENTS.md");
+    await Bun.write(edited, "Edited base\n" + section);
+    await expect(build(["missing"])).rejects.toThrow("Unknown system injector: missing");
+    expect(await Bun.file(registryPaths.systemPrompt).text()).toBe("Base prompt\n");
+    await build();
+    expect(await Bun.file(registryPaths.systemPrompt).text()).toBe("Edited base\n");
+    expect(await prompts()).toEqual(promptFiles.map(() => "Edited base\n" + section));
+    await Bun.write(edited, "Edited base\n" + section.replace("a, b", "c"));
+    await expect(build()).rejects.toThrow("generated section");
+    expect(await Bun.file(registryPaths.systemPrompt).text()).toBe("Edited base\n");
+    await Bun.write(edited, "Edited base\n" + section);
+    registryPaths.overlays = [];
+    await build();
+    expect(await prompts()).toEqual(promptFiles.map(() => "Edited base\n"));
+  });
+
+  it("warns on a scheduled outage and returns an error to a manual caller without revealing credentials", async () => {
+    await Bun.write(
+      join(overlayDir, "injectors", "offline.ts"),
+      `
+      export default {
+        connect: ({ harness }) => harness === "codex" ? { token: "sensitive" } : null,
+        refresh: async ({token}) => { throw new Error(token); },
+        render: () => "unreachable",
+      };
+    `,
+    );
+    const options = {
+      hasAutoConfirm: true,
+      registryPaths,
+      loadShellEnvironment: loadTestShellEnvironment,
+      refresh: [],
+    };
+    const warning = "offline refresh failed. No cached section is available.";
+    const warnings = spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      await buildCommand({ ...options, scheduled: true });
+      expect(warnings.mock.calls.flat()).toEqual([warning]);
+      await expect(buildCommand(options)).rejects.toThrow(warning);
+      expect(await Bun.file(join(registryPaths.output, "codex/AGENTS.md")).text()).toBe("Base prompt\n");
+    } finally {
+      warnings.mockRestore();
+    }
+  });
+
   it("builds outputs combining base assets and overlay assets", async () => {
     await buildCommand({ hasAutoConfirm: true, registryPaths, loadShellEnvironment: loadTestShellEnvironment });
 

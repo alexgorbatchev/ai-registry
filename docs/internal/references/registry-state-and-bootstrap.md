@@ -1,6 +1,6 @@
 ---
 created_on: 2026-11-10 11:33
-last_modified: 2026-11-23 09:16
+last_modified: 2026-12-25 07:35
 status: current
 ---
 
@@ -28,9 +28,17 @@ Settings files a harness or a third-party installer edits at runtime (Claude Cod
 
 `.tmp/` holds only disposable development artifacts: test fixtures, build staging and scratch, coverage, the bootstrap smoke home, and harness source fetches under `harnesses/<harness>/.tmp/`. Anything that must survive a session goes in git-ignored `.state/` (settings-sync merge bases with the checkout root they were taken for, settings files kept aside from output rendered for another checkout, the entries bootstrap applied to harness-owned settings files, the build lock, and the scheduled update's log, lock, and recovery marker) or `.cache/` (rebuildable caches). Never move or clear `.state/` as cleanup.
 
+## System Prompt Snapshots
+
+`just build` uses local snapshots in `.state/system-injectors.json`. A refresh groups requests by checkout, winning injector path and connection fingerprint. It replaces the cache atomically under the build lock. Removing an injector or disconnecting a harness drops unused snapshots. Changed credentials never inherit a previous account's data.
+
+A failed refresh keeps the last valid snapshot for the same connection, or omits the section when none exists. A valid empty result or revoked access clears the section. A manual refresh reports failure with a nonzero exit code. Scheduled bootstrap requests all injectors on every run, including when Git has no changes, and logs failures without blocking the remaining update.
+
+The output manifest records the exact generated suffix of each prompt. Before replacing a section, the build records the incoming prompt checksum so a retry can recognize installed copies after an interruption. Recovery removes the previous suffix before checking edits to the base, even if the next inventory differs. A modified or moved suffix stops recovery. Restore the previous suffix before rebuilding, or reconcile the edits in the base source.
+
 ## Build Lock
 
-Builds of one checkout share its `.output/`, generated-output staging, manifest, and settings sync, so `packages/registry-cli/src/bin/build.ts` reruns itself under macOS `lockf` or Linux `flock` on `.state/build.lock`, marking the child with `AI_REGISTRY_BUILD_LOCK_HELD=1`. Manual builds, bootstrap, and the scheduled update all build through it, so they take turns: a build that finds the lock held says so and waits up to 600 seconds, then fails naming the lock. The operating system releases the lock when its holder exits, so a crashed build never leaves it stuck. The lock covers only the build, never bootstrap's linking or the scheduled update as a whole, so a process never waits on itself. Each checkout and worktree has its own lock. Calling `buildCommand` directly, as tests do, takes no lock.
+Builds of one checkout share its `.output/`, generated-output staging, manifest, and settings sync, so `packages/registry-cli/src/bin/build.ts` reruns itself under macOS `lockf` or Linux `flock` on `.state/build.lock`, marking the child with `AI_REGISTRY_BUILD_LOCK_HELD=1`. Manual builds, refreshes, bootstrap, and the scheduled update all build through it, so they take turns: a build that finds the lock held says so and waits up to 600 seconds, then fails naming the lock. The operating system releases the lock when its holder exits, so a crashed build never leaves it stuck. The lock covers only the build, never bootstrap's linking or the scheduled update as a whole, so a process never waits on itself. Each checkout and worktree has its own lock. Calling `buildCommand` directly, as tests do, takes no lock.
 
 ## Bootstrap Command
 

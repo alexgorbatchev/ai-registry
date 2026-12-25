@@ -137,6 +137,15 @@ describe("side-effecting entry points", () => {
     expect(result).toEqual({ exitCode: 0, stdout: getHelp(entryPoint), stderr: "", stubCalls: "" });
   });
 
+  it("validates refresh arguments before acquiring the build lock", async () => {
+    const help = await runEntryPoint("build.ts", ["--refresh", "--help"]);
+    expect(help).toMatchObject({ exitCode: 0, stderr: "", stubCalls: "" });
+    expect(help.stdout).toStartWith("Usage: just refresh [injector...]");
+    const invalid = await runEntryPoint("build.ts", ["--refresh", "--unknown"]);
+    expect(invalid).toMatchObject({ exitCode: 2, stdout: "", stubCalls: "" });
+    expect(invalid.stderr).toStartWith("Unknown option '--unknown'");
+  });
+
   it.each(ENTRY_POINTS)("%s rejects unknown options with a usage error", async (entryPoint) => {
     const result = await runEntryPoint(entryPoint, ["--unknown-option"]);
 

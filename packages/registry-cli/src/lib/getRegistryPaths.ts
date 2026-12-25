@@ -124,7 +124,7 @@ export function readToolManifest(toolDir: string): IToolManifest {
 // layering order the same on every machine. A tool whose required paths are missing
 // is not installed on this machine and is left out, so its settings never point at
 // files that do not exist.
-export function listToolOverlays(toolsDir: string): string[] {
+export function listToolOverlays(toolsDir: string, log: (message: string) => void = console.log): string[] {
   if (!existsSync(toolsDir)) return [];
   const toolDirs = readdirSync(toolsDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
@@ -134,7 +134,7 @@ export function listToolOverlays(toolsDir: string): string[] {
   return toolDirs.filter((toolDir) => {
     const missingPath = readToolManifest(toolDir).requires.find((path) => !existsSync(path));
     if (missingPath !== undefined) {
-      console.log(`⏭️ Skipping tool overlay ${toolDir}: ${missingPath} does not exist on this machine`);
+      log(`⏭️ Skipping tool overlay ${toolDir}: ${missingPath} does not exist on this machine`);
     }
     return missingPath === undefined;
   });
@@ -156,13 +156,13 @@ export function getRegistryOverlays(root: string): string[] {
   return overlays;
 }
 
-export function getRegistryPaths(): IRegistryPaths {
+export function getRegistryPaths(log: (message: string) => void = console.log): IRegistryPaths {
   const root = resolveRepoRoot();
   const overlays = getRegistryOverlays(root);
 
   return {
     root,
-    tools: listToolOverlays(join(root, "tools")),
+    tools: listToolOverlays(join(root, "tools"), log),
     overlays,
     harnesses: join(root, "harnesses"),
     skills: join(root, "skills"),

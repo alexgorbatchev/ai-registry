@@ -1,7 +1,7 @@
 import { factory_testRoot } from "./fixtures";
 import assert from "node:assert";
 import { afterAll, describe, expect, it } from "bun:test";
-import { mkdir, mkdtemp, readFile, readlink, rm, symlink, writeFile } from "fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, readlink, rm, stat, symlink, utimes, writeFile } from "fs/promises";
 import { dirname, join } from "path";
 
 import {
@@ -35,6 +35,28 @@ afterAll(async () => {
 });
 
 describe("generatedOutputUtils", () => {
+  it("leaves unchanged files in place on refresh while applying permission changes", async () => {
+    const root = await createTestDirectory();
+    const outputDir = join(root, "output");
+    const nextOutputDir = join(root, "staging");
+    const prompt = await writeTestFile(outputDir, "AGENTS.md", "same");
+    await utimes(prompt, 1000, 1000);
+    await writeTestFile(nextOutputDir, "AGENTS.md", "same");
+    const command = await writeTestFile(outputDir, "cmd", "same");
+    await chmod(command, 0o644);
+    await chmod(await writeTestFile(nextOutputDir, "cmd", "same"), 0o755);
+    const expectedCurrentEntries = await collectGeneratedOutputEntries(outputDir);
+    await syncManagedGeneratedOutputs({
+      nextEntries: await collectGeneratedOutputEntries(nextOutputDir),
+      nextOutputDir,
+      outputDir,
+      previousManifest: createGeneratedOutputManifest(expectedCurrentEntries),
+      expectedCurrentEntries,
+    });
+    expect((await stat(prompt)).mtimeMs).toBe(1000000);
+    expect((await stat(command)).mode & 0o777).toBe(0o755);
+  });
+
   it("preserves edits arriving after recovery preflight", async () => {
     const repositoryRoot = await createTestDirectory();
     const outputDir = join(repositoryRoot, "output");

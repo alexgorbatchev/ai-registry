@@ -1,12 +1,14 @@
 ---
 created_on: 2026-11-10 11:33
-last_modified: 2026-11-20 16:27
+last_modified: 2026-12-25 07:35
 status: current
 ---
 
 # Registry harness mappings
 
 For agents modifying or diagnosing these contracts. Paths are relative to the repository root.
+
+Each native prompt starts with the rendered `system/system.md` and receives the [dynamic sections](registry-generation.md#system-injectors) enabled for its harness.
 
 ## Codex Harness Mapping
 
@@ -30,4 +32,4 @@ The Antigravity harness writes `system/system.md` to `AGENTS.md`, which Antigrav
 
 ## OpenCode Harness Mapping
 
-The OpenCode harness copies `harnesses/opencode/` into the output root, syncs `opencode.jsonc` as a settings file, merges registry commands into `commands/` (a collision with a harness command fails the build), stages OpenCode-only skills under `skills/` (registry skills reach OpenCode through `~/.agents/skills`), and generates the `air-opencode-*` helpers. It generates no agents; the shared system prompt reaches OpenCode through `instructions` in `opencode.jsonc`.
+The OpenCode harness copies `harnesses/opencode/` into the output root, syncs `opencode.jsonc` as a settings file, merges registry commands into `commands/` (a collision with a harness command fails the build), stages OpenCode-only skills under `skills/` (registry skills reach OpenCode through `~/.agents/skills`), and generates the `air-opencode-*` helpers. It generates no agents. OpenCode loads the generated global `AGENTS.md`. Reserve `instructions` in `opencode.jsonc` for additional files.

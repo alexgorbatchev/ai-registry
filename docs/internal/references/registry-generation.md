@@ -1,6 +1,6 @@
 ---
 created_on: 2026-11-10 11:33
-last_modified: 2026-11-20 16:27
+last_modified: 2026-12-25 07:35
 status: current
 ---
 
@@ -47,6 +47,18 @@ Keep source filenames and use native EJS syntax in text files. Use raw output ta
 ## Canonical Path References
 
 When checked-in guidance or generated text needs a canonical path inside this repository that would otherwise be machine-specific and absolute, use template variables instead of hardcoded absolute paths. Prefer the most specific token available for canonical folders: `<%- skills_dir %>/...`, `<%- commands_dir %>/...`, and `<%- output_dir %>/...`. For canonical folders without a dedicated token, anchor the path from `<%- repo_root %>`, such as `<%- repo_root %>/harnesses/...`, `<%- repo_root %>/system/...`, `<%- repo_root %>/vendor/...`, `<%- repo_root %>/packages/registry-cli/...`, `<%- repo_root %>/README.md`, and `<%- repo_root %>/AGENTS.md`. Use normal repo-relative paths elsewhere in checked-in docs.
+
+## System Injectors
+
+A trusted tool or private overlay can supply `injectors/<id>.ts`. Use a lowercase letter followed by lowercase letters, digits or hyphens for the ID. Put helpers and tests in subdirectories. Only enabled overlays participate. The last overlay wins for each ID, and sections appear in ID order. These modules run as local code with access to settings. Keep module loading, connection selection and rendering offline.
+
+Default-export an object with three methods.
+
+- `connect({ harness, settings })` receives the harness name and its merged settings keyed by file name, including live-only fields. Return `null` to skip this harness or a JSON object identifying its connection. Include every input that changes visibility, including account credentials. The registry groups identical connections for a single refresh and stores only a fingerprint of the connection.
+- `refresh(connection, signal)` fetches the minimum data needed and honors the abort signal. Return a JSON snapshot safe to store locally. Return `null` for revoked access. Throw for transient failures or incomplete results. Keep credentials and raw responses out of snapshots and error messages.
+- `render(snapshot)` validates both fresh and cached data and returns deterministic Markdown, including the heading. Return an empty string for an empty inventory. Reject malformed data. Restrict remote values to the expected format before including them in instructions.
+
+Run `just refresh <id>` for one injector or `just refresh` for all. The [cache and recovery rules](registry-state-and-bootstrap.md#system-prompt-snapshots) also apply to the scheduled update. The build appends sections to native memory files after template rendering. It never evaluates their text as EJS, modifies the base to insert them or creates a separate Markdown file for each injector.
 
 ## Private Overlay Registries (`AI_REGISTRY_OVERLAY`)
 

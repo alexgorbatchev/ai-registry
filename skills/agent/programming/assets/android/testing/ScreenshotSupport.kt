@@ -37,7 +37,7 @@ enum class ScreenshotDevice(
 }
 
 private const val PAGE_WINDOW_DP = 6000
-private val PAGE_BOTTOM_PADDING = 16.dp
+private val PAGE_BOTTOM_PADDING = 40.dp
 private const val SHOT_TAG = "screenshot"
 private const val OUTPUT_DIR = "build/outputs/roborazzi"
 private const val DIALOG_SETTLE_MS = 1_000L
@@ -51,7 +51,7 @@ private fun launch(device: ScreenshotDevice, heightDp: Int): ActivityScenario<Co
     return ActivityScenario.launch(ComponentActivity::class.java)
 }
 
-/** Captures a full scrolling page by rendering in a tall window and cropping to the lowest leaf node. */
+/** Captures a full scrolling page by rendering in a tall window and cropping below the lowest text or control. */
 fun ComposeTestRule.capturePage(
     device: ScreenshotDevice,
     name: String,
@@ -67,7 +67,8 @@ fun ComposeTestRule.capturePage(
         }
         waitForIdle()
         val density = RuntimeEnvironment.getApplication().resources.displayMetrics.density
-        val bottom = onAllNodes(SemanticsMatcher("leaf") { it.children.isEmpty() }, useUnmergedTree = true)
+        // The merged tree has a button as one node with its whole size, not only the text inside.
+        val bottom = onAllNodes(SemanticsMatcher("leaf") { it.children.isEmpty() })
             .fetchSemanticsNodes()
             .maxOfOrNull { it.boundsInRoot.bottom } ?: 0f
         height = (bottom / density).dp + PAGE_BOTTOM_PADDING

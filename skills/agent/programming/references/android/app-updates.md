@@ -20,6 +20,10 @@ Write the manifest, patches and encrypted files with the crate's `scripts/manife
 - **Give a phone the key:** Make a build that contains the key with the crate's `scripts/with-key.sh`, install it over ADB, open the app once, then delete that build and any temporary copy of the key. Never publish either.
 - **Pin the signer:** Commit only the public signing certificate (`release-signing-cert.pem`) to the app's repository, never the keystore or the update key. Verify each signed release APK against that certificate before publishing.
 
-## Retired Kotlin templates
+## Compose templates
 
-`assets/android/updates/` holds an earlier Kotlin updater. Do not copy it into an app.
+`assets/android/updates/` connects a Compose app to the crate. Replace the `{{...}}` placeholders when copying a file.
+
+- [AppUpdates.kt](../../assets/android/updates/AppUpdates.kt) holds the one updater of the process, and [UpdateView.kt](../../assets/android/updates/UpdateView.kt) and [UpdateCard.kt](../../assets/android/updates/UpdateCard.kt) show every state, with tests in [UpdateViewTest.kt](../../assets/android/updates/UpdateViewTest.kt) and [UpdateCardScreenshotTest.kt](../../assets/android/updates/UpdateCardScreenshotTest.kt).
+- [updater.sh](../../assets/android/updates/updater.sh) fetches the crate at the `updater.commit` in `gradle.properties` for apps without Rust. Copy its `android/java` without `NativeBridge.java` into a generated source directory, and exclude the package `io.github.alexgorbatchev.updater` from Kover.
+- [release-encrypted.sh](../../assets/android/updates/release-encrypted.sh) publishes for a private source repository, and [release-public.sh](../../assets/android/updates/release-public.sh) for a public one.

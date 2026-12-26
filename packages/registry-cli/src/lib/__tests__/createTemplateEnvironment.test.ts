@@ -106,6 +106,17 @@ describe("readAccountShell", () => {
     ]);
   });
 
+  it("ignores partial output from a terminated account lookup", () => {
+    const commands: string[][] = [];
+    const shell = readAccountShell("darwin", 501, (command) => {
+      commands.push(command);
+      return command[0] === "id" ? { exitCode: null, stdout: "al" } : { exitCode: 0, stdout: "UserShell: /bin/zsh\n" };
+    });
+
+    expect(shell).toBeNull();
+    expect(commands).toEqual([["id", "-un", "501"]]);
+  });
+
   it("returns null when the user database has no usable entry", () => {
     const failing = () => ({ exitCode: 2, stdout: "" });
     const noShellField = () => ({ exitCode: 0, stdout: "alex:x:1000:1000::/home/alex:\n" });

@@ -4,7 +4,7 @@ import { factory_testDirectory } from './fixtures';
 import type { AssessmentSection, DiskAssessment } from '../types';
 
 const skillPath = join(import.meta.dir, '../..');
-type CliResult = { exitCode: number; stdout: string; stderr: string };
+type CliResult = { exitCode: number | null; stdout: string; stderr: string };
 export type InspectionGate<T> = {
   run: (path: string) => Promise<T>;
   ready: Promise<void>;

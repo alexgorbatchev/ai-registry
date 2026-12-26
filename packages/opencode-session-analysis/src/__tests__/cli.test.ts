@@ -5,7 +5,7 @@ import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 interface ICliResult {
-  exitCode: number;
+  exitCode: number | null;
   stdout: string;
   stderr: string;
 }

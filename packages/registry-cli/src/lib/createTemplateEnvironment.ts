@@ -2,7 +2,7 @@ import { shellEnvSync } from "shell-env";
 
 export type ILoadShellEnvironment = () => Record<string, string | undefined>;
 
-type IRunCommand = (command: string[]) => { exitCode: number; stdout: string };
+type IRunCommand = (command: string[]) => { exitCode: number | null; stdout: string };
 type IReadAccountShell = () => string | null;
 type IStartShellEnvironment = (shell?: string) => Record<string, string | undefined>;
 
@@ -23,7 +23,11 @@ export function readAccountShell(
   }
   try {
     if (platform === "darwin") {
-      const name = run(["id", "-un", String(uid)]).stdout.trim();
+      const account = run(["id", "-un", String(uid)]);
+      const name = account.stdout.trim();
+      if (account.exitCode !== 0 || !name) {
+        return null;
+      }
       const record = run(["dscl", ".", "-read", `/Users/${name}`, "UserShell"]);
       return record.exitCode === 0 ? (/^UserShell:\s*(\S+)/m.exec(record.stdout)?.[1] ?? null) : null;
     }

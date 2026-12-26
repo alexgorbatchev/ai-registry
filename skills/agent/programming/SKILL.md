@@ -4,7 +4,7 @@ description: Use when designing, implementing, debugging, refactoring, testing, 
 author: alexgorbatchev
 metadata:
   created_on: 2026-10-15 16:55
-  last_modified: 2026-12-25 12:45
+  last_modified: 2026-12-25 21:40
   status: current
 ---
 
@@ -36,6 +36,8 @@ Inspect existing dependencies and maintained libraries within the task's require
 - **After changing such a package:** Push its `main`, run `just package-commit` there if it has a `package` branch, and pin the SHA that prints. Consumers need no registry release. Never rewrite or delete a `package` branch, because lockfiles refer to its commits.
 - **Exception:** Keep the npm version of a JavaScript package whose repository is private, because public CI and image builds cannot fetch it.
 
+**Web interfaces:** Build every new web UI that ships with a project as a Bun React project on `@alexgorbatchev/shadcn`, checked by `@alexgorbatchev/typescript-ai-policy` and `ts-unused`, without waiting for the user to name them. This includes a page that a Rust, Go or Python program embeds or serves; do not write server-rendered templates or hand-written HTML, CSS and JavaScript instead. Read [shared component library](references/typescript/react-development.md#shared-component-library) before the first edit. Use another stack only when the user or the project's own instructions choose one, and leave an existing UI on its stack unless the task is to rebuild it.
+
 ## Language and tooling references
 
 - [Go conventions](references/go/conventions.md): Go projects, setup/layout, parameter design, mandatory libraries, and stdlib preferences.
@@ -62,7 +64,7 @@ Read each reference before working in its domain:
 - [GPUI on Android](references/rust/gpui-android.md): GPUI apps on Android (read alongside [GPUI development](references/rust/gpui.md)).
 - [Android app updates](references/android/app-updates.md): adding, changing, or publishing in-app updates for any Android app, GPUI or not, including the mandatory `gpui-mobile-updater` crate, where to publish, and update keys.
 - [TypeScript testing](references/typescript/testing.md): TypeScript unit/integration tests and fixture rules.
-- [React development and testing](references/typescript/react-development.md): React components, styling ownership, test IDs, and React testing.
+- [React development and testing](references/typescript/react-development.md): any new web UI in any language's project, the shared component library, embedded pages, React components, styling ownership, test IDs, and React testing.
 - [Storybook](references/typescript/storybook.md): Storybook setup, story file contracts, browser `play` tests, and `act(...)`/warning debugging.
 - [Password manager forms](references/web/password-manager-forms.md): building or reviewing sign-in, sign-up, set-password, change-password, reset, or one-time-code forms.
 - [Bun React Compiler](references/bun/react-compiler.md): Bun React Compiler bundling/`Bun.serve` plugin or the mandatory `@alexgorbatchev/typescript-ai-policy` React lint/format policy.

@@ -2,6 +2,22 @@
 
 For general TypeScript file naming, exports, and ownership-location rules (including `hooks/`, `stories/`, and `__tests__/`), follow [TypeScript conventions](conventions.md).
 
+## Shared Component Library
+
+**Web interfaces** in [Libraries and dependencies](../../SKILL.md#libraries-and-dependencies) decides which projects use `@alexgorbatchev/shadcn`. In those projects:
+
+- **Install:** Pin `@alexgorbatchev/shadcn` in `dependencies`, and `@alexgorbatchev/typescript-ai-policy` and `ts-unused` in `devDependencies`, by commit SHA under **The owner's packages** in the same section. Set up the last two under [Linting & Formatting](../bun/runtime.md#linting--formatting) and [Required React Policy](../bun/react-compiler.md#required-react-policy).
+- **Read first:** Read `node_modules/@alexgorbatchev/shadcn/llms.txt` and the setup guide it links before writing UI code, and the page of each component before using it. The setup guide owns the peer dependencies, stylesheet imports and Tailwind wiring.
+- **Compose:** Use a library component wherever one exists and write a component only for what the library lacks. Import optional features, such as charts, from their own entry points and install only their peers.
+- **Theme and density:** Wrap the app in `ThemeProvider` with `defaultTheme="system"` and `DensityProvider` with `density="comfortable" touchOnMobile`, and show the library's `ThemeToggle`.
+
+### Pages Inside a Rust, Go or Python Program
+
+- Keep the page in `web/` with its own `package.json`, lockfile and `justfile`, and add that `justfile` to the root one with `mod web`. Make the page's `check` part of the root `check`.
+- Decide figures, states and wording in the host program and return them as JSON. The page only draws them, so it cannot disagree with the CLI or API.
+- Embed the built HTML, CSS and JavaScript in the binary and load nothing from another host. Under a content security policy, allow `style-src 'self' 'unsafe-inline'`, because components position themselves with inline styles, and keep `script-src 'self'`.
+- Keep the bundle out of Git and make every recipe, CI job and release job that compiles the host program build the page first. Commit the bundle only when people must build the program without Bun, for example with `go install`, and then make CI fail when it differs from a fresh build.
+
 ## Test ID Contract
 
 Apply these rules unless the repository documents a different contract. Prefer accessible queries in tests; add `data-testid` only when an element is not reliably targetable via role, label, text, or semantic structure.
@@ -26,7 +42,7 @@ Do not use `createElement` or `React.createElement` in ordinary application code
 
 When the repository uses the shared TypeScript policy, style a Base UI native primitive only inside a runtime component ownership file under `components/`, `templates/`, or `layouts/`. Story, test, hook, fixture, and other support files do not gain this allowance; raw DOM styling allowances remain separate.
 
-- Verify the installed `@base-ui/react` version is **1.9.0** and the import names an exact reviewed public primitive or part. Do not assume every package export qualifies or infer ownership from a familiar JSX name; unsupported versions and symbols require shared-policy work, not consumer allowlists or lint suppressions.
+- Verify that the import names an exact public primitive or part of the installed `@base-ui/react` version. Do not assume every package export qualifies or infer ownership from a familiar JSX name; unsupported symbols require shared-policy work, not consumer allowlists or lint suppressions.
 - Preserve import provenance and lexical scope: named and renamed imports qualify when they resolve to a reviewed export; default imports, type-only imports, local wrapper aliases, shadowed bindings, and product component re-exports do not. Policy recognition of namespace imports does not relax TypeScript conventions against introducing them.
 - Use Base UI's [`className` and `style` APIs](https://base-ui.com/react/handbook/styling) (including state callbacks), keeping static presentation in classes and reserving `style` for dynamic geometry.
 - When explicit styling accompanies a [`render` prop](https://base-ui.com/react/handbook/composition), every visible render link must terminate in an intrinsic element or another verified native primitive (JSX and resolvable const element aliases qualify; unknown callbacks, props-supplied targets, and unknown later spreads do not). Do not style a product component through a native wrapper; composition without explicit styling remains allowed.

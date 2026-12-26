@@ -74,7 +74,9 @@ export type IHarnessBuildContext = {
 // harness's runtime state; bootstrap links the generated output's managed
 // entries into it. A link target replaces one path with a symlink. An entries
 // target writes the entries a generated settings file declares in `tables` into
-// a settings file the harness owns, such as Claude Code's `.claude.json`.
+// a settings file the harness owns, such as Claude Code's `.claude.json`. A
+// managed-file target installs a generated policy file into a system path, such
+// as `/etc/codex/requirements.toml`.
 export type IBootstrapTarget =
   | { kind: "home"; sourcePath: string; targetPath: string; description: string }
   | {
@@ -94,6 +96,13 @@ export type IBootstrapTarget =
       tables: SettingsKeyPath[];
       // Entry fields the target file keeps, such as credentials the harness stores.
       liveOnlyEntryKeys: string[];
+    }
+  | {
+      kind: "managed-file";
+      sourcePath: string;
+      targetPath: string;
+      description: string;
+      requiresRoot?: boolean;
     };
 
 export type IUnifiedHarnessPlugin = {

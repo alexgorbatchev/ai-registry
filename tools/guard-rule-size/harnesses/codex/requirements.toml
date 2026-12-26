@@ -1,4 +1,4 @@
-# The rule-file size guard. Untrusted hooks do not run: approve it once per machine with /hooks.
+# The rule-file size guard (installed into /etc/codex/requirements.toml as a managed hook).
 [[hooks.PreToolUse]]
 matcher = "^apply_patch$"
 

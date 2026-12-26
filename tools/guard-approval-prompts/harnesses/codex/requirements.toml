@@ -1,4 +1,4 @@
-# The approval prompt guard. Untrusted hooks do not run: approve it once per machine with /hooks.
+# The approval prompt guard (installed into /etc/codex/requirements.toml as a managed hook).
 [[hooks.PreToolUse]]
 matcher = "^Bash$"
 

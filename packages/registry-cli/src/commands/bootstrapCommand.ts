@@ -3,6 +3,7 @@ import { join, relative } from "path";
 
 import { applyEntriesTarget, type IEntriesApplyResult } from "../lib/applyEntriesTarget";
 import { applyLinkTarget, type ILinkApplyResult } from "../lib/applyLinkTarget";
+import { applyManagedFileTarget, type IManagedFileApplyResult } from "../lib/applyManagedFileTarget";
 import { getLinkedWorktreePrimaryCheckout } from "../lib/getLinkedWorktreePrimaryCheckout";
 import type { IBootstrapTarget, IUnifiedHarnessPlugin } from "../lib/harnessBuild";
 import { applyHomeTarget, getManagedEntryNames, type IHomeApplyResult } from "../lib/homeTargetUtils";
@@ -93,6 +94,19 @@ function printEntriesTargetResult(target: IBootstrapTarget, result: IEntriesAppl
   for (const name of result.keptExternalEdits) {
     console.warn(`    ⚠️ kept ${name}: the registry no longer declares it, but it changed outside the registry`);
   }
+}
+
+function printManagedFileTargetResult(target: IBootstrapTarget, result: IManagedFileApplyResult): void {
+  if (result.action === "skipped") return;
+  if (result.action === "unchanged") {
+    console.log(`  reused ${target.description}: ${target.targetPath}`);
+    return;
+  }
+  if (result.action === "installed") {
+    console.log(`  installed ${target.description}: ${target.targetPath}`);
+    return;
+  }
+  console.warn(`  ⚠️ could not install ${target.description} without sudo: run \`${result.command}\``);
 }
 
 function printHomeTargetResult(target: IBootstrapTarget, result: IHomeApplyResult): void {
@@ -201,6 +215,10 @@ export async function bootstrapCommand(
       printEntriesTargetResult(target, await applyEntriesTarget(target, statePath));
       continue;
     }
+    if (target.kind === "managed-file") {
+      printManagedFileTargetResult(target, await applyManagedFileTarget(target));
+      continue;
+    }
 
     const managedEntryNames = getManagedEntryNames(manifest, output, target.sourcePath);
     printHomeTargetResult(target, await applyHomeTarget(target, managedEntryNames, backupSuffix));
@@ -222,7 +240,12 @@ export async function bootstrapCommand(
     console.log(`Overlay merged: ${overlay}`);
   }
   for (const target of bootstrapTargets) {
-    const verb = target.kind === "entries" ? "are written to" : "now reads from";
+    const verb =
+      target.kind === "entries"
+        ? "are written to"
+        : target.kind === "managed-file"
+          ? "is installed at"
+          : "now reads from";
     console.log(`${target.description} ${verb}: ${target.targetPath}`);
   }
   console.log(`Repo-local air-*, claude-*, codex-*, and pi-* commands are linked into: ${dependencies.publicBinDir}`);

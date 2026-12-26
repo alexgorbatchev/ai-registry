@@ -4,10 +4,10 @@ A `PreToolUse` hook that blocks Bash calls the harness itself would stop for app
 
 ## Parts
 
-- `hooks/guardApprovalPrompts.ts` is the guard. The build ships it into `${CLAUDE_CONFIG_DIR:-~/.claude}/hooks/`; `harnesses/claude-code/settings.json` and `harnesses/codex/config.toml` run it there on Bash calls.
+- `hooks/guardApprovalPrompts.ts` is the guard. The build ships it into `${CLAUDE_CONFIG_DIR:-~/.claude}/hooks/`; `harnesses/claude-code/settings.json` and `harnesses/codex/requirements.toml` run it there on Bash calls.
 - It parses commands with `web-tree-sitter` and the `tree-sitter-bash` wasm grammar, the grammar both harnesses use for their own checks. Both packages are pinned in the root `package.json` because the installed copy resolves imports from the repository root's `node_modules`; keep `tree-sitter-bash` on the minor version Codex pins (`codex-rs/Cargo.toml`). Loading the grammar adds about 25 ms per call.
 - `tool.json` owns `guardApprovalPrompts.ts`, so settings sync routes harness edits to these entries back here.
-- Codex runs untrusted hooks only after approval: approve this one once per machine with `/hooks`, and again after it changes.
+- Bootstrap installs the layered Codex `requirements.toml` into `/etc/codex/requirements.toml` so Codex loads this hook as `Managed` without `/hooks` approval.
 
 ## What it blocks
 

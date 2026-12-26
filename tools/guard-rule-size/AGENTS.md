@@ -7,7 +7,7 @@ A `PreToolUse` ratchet guard that caps protected rule files at 24,000 UTF-8 byte
 - `hooks/guardRuleSize.ts` is the guard. The build ships it into `${CLAUDE_CONFIG_DIR:-~/.claude}/hooks/`.
 - `harnesses/antigravity/hooks.json` registers top-level `"guard-rule-size"` on `PreToolUse` (`write_file|edit_file`) with `antigravity`; bootstrap writes that entry into `~/.gemini/config/hooks.json`.
 - `harnesses/claude-code/settings.json` registers `PreToolUse` (`Write|Edit|MultiEdit`) with `claude_code`.
-- `harnesses/codex/config.toml` registers `PreToolUse` (`^apply_patch$`) with `codex`. Codex runs untrusted hooks only after approval: approve this one once per machine with `/hooks`, and again after it changes.
+- `harnesses/codex/requirements.toml` registers `PreToolUse` (`^apply_patch$`) with `codex`. Bootstrap installs the layered `requirements.toml` into `/etc/codex/requirements.toml` so Codex loads it as `Managed` without `/hooks` approval.
 - `tool.json` owns `guardRuleSize.ts`, so settings sync routes harness edits to these entries back here.
 
 ## Behavior

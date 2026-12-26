@@ -18,6 +18,9 @@ const CODEX_OUTPUT_DIR_NAME = "codex";
 
 const CONFIG_FILE_NAME = "config.toml";
 const HOOKS_FILE_NAME = "hooks.json";
+const REQUIREMENTS_FILE_NAME = "requirements.toml";
+export const CODEX_REQUIREMENTS_PATH_ENV = "AI_REGISTRY_CODEX_REQUIREMENTS_PATH";
+const UNIX_SYSTEM_REQUIREMENTS_PATH = "/etc/codex/requirements.toml";
 
 // Codex keys that never reach the registry source: project trust levels (each
 // project separately, so generated entries fill in projects Codex has not seen), skill
@@ -106,6 +109,20 @@ async function stageCodexHooks(context: IHarnessBuildContext, codexOutputDir: st
   context.buildSupport.syncSettingsFile(hooksPath);
 }
 
+// Codex loads system-managed hooks from `/etc/codex/requirements.toml` without
+// per-machine `/hooks` approval. Staging it with `shouldLinkIntoHome: false` merges
+// tool-overlay `requirements.toml` layers without symlinking it into `~/.codex`.
+async function stageCodexRequirements(context: IHarnessBuildContext, codexOutputDir: string): Promise<void> {
+  const sourceRequirementsPath = join(context.harnessDir, REQUIREMENTS_FILE_NAME);
+  if (!existsSync(sourceRequirementsPath)) {
+    return;
+  }
+
+  const requirementsPath = join(codexOutputDir, REQUIREMENTS_FILE_NAME);
+  await context.buildSupport.stageSourcePath(sourceRequirementsPath, requirementsPath);
+  context.buildSupport.syncSettingsFile(requirementsPath, { shouldLinkIntoHome: false });
+}
+
 async function stageHarnessRules(context: IHarnessBuildContext, codexOutputDir: string): Promise<void> {
   const harnessRulesDir = join(context.harnessDir, "rules");
   if (!existsSync(harnessRulesDir)) {
@@ -129,6 +146,7 @@ async function buildOutput(context: IHarnessBuildContext): Promise<void> {
   await context.buildSupport.stageSourcePath(context.systemPromptPath, join(codexOutputDir, "AGENTS.md"));
   await stageCodexConfig(context, codexOutputDir);
   await stageCodexHooks(context, codexOutputDir);
+  await stageCodexRequirements(context, codexOutputDir);
   await stageHarnessRules(context, codexOutputDir);
   await context.buildSupport.stageHarnessSkills(context, skillsDir);
   await stageCommandSkills(context, skillsDir, "Codex", finishCommandSkill);
@@ -139,15 +157,39 @@ function getCodexHome(): string {
   return process.env.CODEX_HOME?.trim() || join(homedir(), ".codex");
 }
 
+function getRequirementsTarget(): { targetPath: string; requiresRoot: boolean } | null {
+  const override = process.env[CODEX_REQUIREMENTS_PATH_ENV]?.trim();
+  if (override) {
+    return { targetPath: override, requiresRoot: false };
+  }
+  if (process.platform === "win32") {
+    return null;
+  }
+  return { targetPath: UNIX_SYSTEM_REQUIREMENTS_PATH, requiresRoot: true };
+}
+
 async function getBootstrapTargets(outputDir: string): Promise<IBootstrapTarget[]> {
-  return [
+  const codexOutputDir = join(outputDir, CODEX_OUTPUT_DIR_NAME);
+  const targets: IBootstrapTarget[] = [
     {
       kind: "home",
-      sourcePath: join(outputDir, CODEX_OUTPUT_DIR_NAME),
+      sourcePath: codexOutputDir,
       targetPath: getCodexHome(),
       description: "Codex home",
     },
   ];
+  const requirementsSourcePath = join(codexOutputDir, REQUIREMENTS_FILE_NAME);
+  const requirementsTarget = getRequirementsTarget();
+  if (existsSync(requirementsSourcePath) && requirementsTarget !== null) {
+    targets.push({
+      kind: "managed-file",
+      sourcePath: requirementsSourcePath,
+      targetPath: requirementsTarget.targetPath,
+      description: "Codex managed requirements",
+      requiresRoot: requirementsTarget.requiresRoot,
+    });
+  }
+  return targets;
 }
 
 const plugin: IUnifiedHarnessPlugin = {

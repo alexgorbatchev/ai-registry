@@ -353,6 +353,33 @@ Override the targets with OPENCODE_CONFIG_DIR, CODEX_HOME, PI_CODING_AGENT_DIR, 
     ]);
   });
 
+  it("installs and reuses managed-file targets during bootstrap", async () => {
+    const managedTarget = join(homeDir, "etc", "codex", "requirements.toml");
+    const managedPlugin: IUnifiedHarnessPlugin = {
+      ...fakePlugin,
+      async getBootstrapTargets(outputDir: string): Promise<IBootstrapTarget[]> {
+        return [
+          {
+            kind: "managed-file",
+            sourcePath: join(outputDir, "fake", "AGENTS.md"),
+            targetPath: managedTarget,
+            description: "Fake managed policy",
+            requiresRoot: false,
+          },
+        ];
+      },
+    };
+
+    await bootstrapCommand({ hasAutoConfirm: true }, createDependencies({ plugins: [managedPlugin] }));
+    expect(await readFile(managedTarget, "utf-8")).toBe("instructions\n");
+    expect(getLog()).toContain("  installed Fake managed policy:");
+    expect(getLog()).toContain("Fake managed policy is installed at:");
+
+    logLines = [];
+    await bootstrapCommand({ hasAutoConfirm: true }, createDependencies({ plugins: [managedPlugin] }));
+    expect(getLog()).toContain("  reused Fake managed policy:");
+  });
+
   it("prints what each harness reports once outputs are applied", async () => {
     const reportingPlugin: IUnifiedHarnessPlugin = {
       ...fakePlugin,

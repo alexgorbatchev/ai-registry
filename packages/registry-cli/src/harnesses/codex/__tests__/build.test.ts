@@ -16,6 +16,7 @@ import { createHarnessBuildContext, type IHarnessBuildContextOptions } from "../
 const TEST_ROOT = factory_testRoot("codex-build-tests");
 const originalCodexHome: string | undefined = process.env.CODEX_HOME;
 const originalTrustedDirs: string | undefined = process.env.AI_REGISTRY_CODEX_TRUSTED_DIRS;
+const originalRequirementsPath: string | undefined = process.env.AI_REGISTRY_CODEX_REQUIREMENTS_PATH;
 
 async function createTestDirectory(): Promise<string> {
   await mkdir(TEST_ROOT, { recursive: true });
@@ -47,6 +48,7 @@ describe("Codex harness build plugin", () => {
   beforeEach(() => {
     delete process.env.CODEX_HOME;
     delete process.env.AI_REGISTRY_CODEX_TRUSTED_DIRS;
+    delete process.env.AI_REGISTRY_CODEX_REQUIREMENTS_PATH;
   });
 
   afterEach(async () => {
@@ -59,6 +61,11 @@ describe("Codex harness build plugin", () => {
       delete process.env.AI_REGISTRY_CODEX_TRUSTED_DIRS;
     } else {
       process.env.AI_REGISTRY_CODEX_TRUSTED_DIRS = originalTrustedDirs;
+    }
+    if (originalRequirementsPath === undefined) {
+      delete process.env.AI_REGISTRY_CODEX_REQUIREMENTS_PATH;
+    } else {
+      process.env.AI_REGISTRY_CODEX_REQUIREMENTS_PATH = originalRequirementsPath;
     }
     await rm(TEST_ROOT, { force: true, recursive: true });
   });
@@ -352,5 +359,42 @@ describe("Codex harness build plugin", () => {
     expect(sourcePathByOutputPath.get(join(context.outputDir, "codex", "AGENTS.md"))).toBe(
       join(repositoryRoot, "system", "system.md"),
     );
+  });
+
+  it("stages requirements.toml without linking into ~/.codex and exposes a managed-file bootstrap target", async () => {
+    const repositoryRoot = await createTestDirectory();
+    await writeHarnessFixture(repositoryRoot);
+    await writeTestFile(repositoryRoot, "harnesses/codex/requirements.toml", "# managed policy\n");
+    const settingsSyncRegistry = createSettingsSyncRegistry(join(repositoryRoot, ".output"));
+
+    await buildOutput(repositoryRoot, { settingsSyncRegistry });
+
+    const outputDir = join(repositoryRoot, ".output");
+    expect(await readFile(join(outputDir, "codex", "requirements.toml"), "utf-8")).toBe("# managed policy\n");
+    expect(settingsSyncRegistry.getSyncedSettingsFiles()).toContainEqual({
+      relativePath: "codex/requirements.toml",
+      liveOnlyKeyPaths: [],
+      shouldLinkIntoHome: false,
+    });
+
+    const defaultTargets = await getBootstrapTargets()(outputDir);
+    expect(defaultTargets).toContainEqual({
+      kind: "managed-file",
+      sourcePath: join(outputDir, "codex", "requirements.toml"),
+      targetPath: "/etc/codex/requirements.toml",
+      description: "Codex managed requirements",
+      requiresRoot: true,
+    });
+
+    const customRequirements = join(repositoryRoot, "custom", "requirements.toml");
+    process.env.AI_REGISTRY_CODEX_REQUIREMENTS_PATH = customRequirements;
+    const overriddenTargets = await getBootstrapTargets()(outputDir);
+    expect(overriddenTargets).toContainEqual({
+      kind: "managed-file",
+      sourcePath: join(outputDir, "codex", "requirements.toml"),
+      targetPath: customRequirements,
+      description: "Codex managed requirements",
+      requiresRoot: false,
+    });
   });
 });

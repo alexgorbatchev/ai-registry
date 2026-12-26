@@ -117,6 +117,7 @@ export async function smokeBootstrapCommand(
     ...process.env,
     HOME: SMOKE_HOME,
     XDG_CONFIG_HOME: CONFIG_HOME,
+    AI_REGISTRY_CODEX_REQUIREMENTS_PATH: join(SMOKE_HOME, "etc", "codex", "requirements.toml"),
   };
 
   async function runBootstrap(): Promise<void> {

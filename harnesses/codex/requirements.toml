@@ -1,0 +1,2 @@
+# System-managed Codex policy installed to /etc/codex/requirements.toml.
+# Tool overlays layer managed hooks here so Codex loads them without /hooks approval.

@@ -201,6 +201,7 @@ export async function bootstrapCommand(
 
   console.log("Applying generated outputs...");
   const backupSuffix = dependencies.getTimestamp();
+  const managedFileResults = new Map<IBootstrapTarget, IManagedFileApplyResult>();
   for (const target of bootstrapTargets) {
     if (target.kind === "link") {
       printLinkTargetResult(target, await applyLinkTarget(target, backupSuffix));
@@ -216,7 +217,9 @@ export async function bootstrapCommand(
       continue;
     }
     if (target.kind === "managed-file") {
-      printManagedFileTargetResult(target, await applyManagedFileTarget(target));
+      const result = await applyManagedFileTarget(target);
+      managedFileResults.set(target, result);
+      printManagedFileTargetResult(target, result);
       continue;
     }
 
@@ -240,12 +243,17 @@ export async function bootstrapCommand(
     console.log(`Overlay merged: ${overlay}`);
   }
   for (const target of bootstrapTargets) {
-    const verb =
-      target.kind === "entries"
-        ? "are written to"
-        : target.kind === "managed-file"
-          ? "is installed at"
-          : "now reads from";
+    if (target.kind === "managed-file") {
+      const result = managedFileResults.get(target);
+      if (result?.action === "skipped") continue;
+      if (result?.action === "needs_sudo") {
+        console.log(`${target.description} still needs sudo to install at: ${target.targetPath}`);
+        continue;
+      }
+      console.log(`${target.description} is installed at: ${target.targetPath}`);
+      continue;
+    }
+    const verb = target.kind === "entries" ? "are written to" : "now reads from";
     console.log(`${target.description} ${verb}: ${target.targetPath}`);
   }
   console.log(`Repo-local air-*, claude-*, codex-*, and pi-* commands are linked into: ${dependencies.publicBinDir}`);

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 
-const HARNESSES = ["antigravity", "claude_code"] as const;
+const HARNESSES = ["antigravity", "claude_code", "codex"] as const;
 
 export type Harness = (typeof HARNESSES)[number];
 
@@ -197,6 +197,131 @@ async function evaluateClaudeCode(input: JsonRecord): Promise<ISizeEvaluation | 
   return { filePath, oldBytes: existing.byteLength, newBytes: Buffer.byteLength(currentText, "utf8") };
 }
 
+type PatchHunk =
+  | { kind: "add"; path: string; contents: string }
+  | { kind: "delete"; path: string }
+  | { kind: "update"; path: string; movePath?: string; hasChanges: boolean; addedBytes: number; removedBytes: number };
+
+const PATCH_BEGIN = "*** Begin Patch";
+const PATCH_END = "*** End Patch";
+const PATCH_ENV = "*** Environment ID: ";
+const PATCH_ADD = "*** Add File: ";
+const PATCH_DELETE = "*** Delete File: ";
+const PATCH_UPDATE = "*** Update File: ";
+const PATCH_MOVE = "*** Move to: ";
+const PATCH_EOF = "*** End of File";
+
+export function parseApplyPatchHunks(patchText: string): PatchHunk[] {
+  const lines = patchText.replaceAll("\r\n", "\n").split("\n");
+  const hunks: PatchHunk[] = [];
+  let index = 0;
+
+  while (index < lines.length && lines[index].trim() !== PATCH_BEGIN) index += 1;
+  if (index >= lines.length) return [];
+  index += 1;
+  if (index < lines.length && lines[index].trim().startsWith(PATCH_ENV)) index += 1;
+
+  while (index < lines.length) {
+    const trimmed = lines[index].trim();
+    if (trimmed === PATCH_END) break;
+    if (trimmed.startsWith(PATCH_ADD)) {
+      const path = trimmed.slice(PATCH_ADD.length).trim();
+      index += 1;
+      const addedLines: string[] = [];
+      while (index < lines.length && !lines[index].trim().startsWith("*** ")) {
+        if (lines[index].startsWith("+")) addedLines.push(lines[index].slice(1));
+        index += 1;
+      }
+      if (path) {
+        const contents = addedLines.length === 0 ? "" : `${addedLines.join("\n")}\n`;
+        hunks.push({ kind: "add", path, contents });
+      }
+      continue;
+    }
+    if (trimmed.startsWith(PATCH_DELETE)) {
+      const path = trimmed.slice(PATCH_DELETE.length).trim();
+      if (path) hunks.push({ kind: "delete", path });
+      index += 1;
+      continue;
+    }
+    if (trimmed.startsWith(PATCH_UPDATE)) {
+      const path = trimmed.slice(PATCH_UPDATE.length).trim();
+      index += 1;
+      let movePath: string | undefined;
+      if (index < lines.length && lines[index].trim().startsWith(PATCH_MOVE)) {
+        const candidate = lines[index].trim().slice(PATCH_MOVE.length).trim();
+        if (candidate) movePath = candidate;
+        index += 1;
+      }
+      let hasChanges = false;
+      let addedBytes = 0;
+      let removedBytes = 0;
+      while (index < lines.length) {
+        const line = lines[index];
+        const lineTrimmed = line.trim();
+        if (lineTrimmed === PATCH_EOF) {
+          index += 1;
+          continue;
+        }
+        if (lineTrimmed.startsWith("*** ")) break;
+        if (line.startsWith("+")) {
+          hasChanges = true;
+          addedBytes += Buffer.byteLength(line.slice(1), "utf8") + 1;
+        } else if (line.startsWith("-")) {
+          hasChanges = true;
+          removedBytes += Buffer.byteLength(line.slice(1), "utf8") + 1;
+        }
+        index += 1;
+      }
+      if (path) hunks.push({ kind: "update", path, movePath, hasChanges, addedBytes, removedBytes });
+      continue;
+    }
+    index += 1;
+  }
+
+  return hunks;
+}
+
+async function evaluateCodex(input: JsonRecord): Promise<ISizeEvaluation[]> {
+  const toolName = readString(input, "tool_name");
+  const toolInput = isRecord(input.tool_input) ? input.tool_input : null;
+  if (toolName !== "apply_patch" || !toolInput) return [];
+  const command = readString(toolInput, "command");
+  if (!command) return [];
+
+  const cwd = readCwd(input);
+  const evaluations: ISizeEvaluation[] = [];
+  for (const hunk of parseApplyPatchHunks(command)) {
+    if (hunk.kind === "delete") continue;
+    if (hunk.kind === "add") {
+      const filePath = resolveTargetPath(hunk.path, cwd);
+      if (!isProtectedRuleFile(filePath)) continue;
+      const existing = await readExistingFile(filePath);
+      evaluations.push({
+        filePath,
+        oldBytes: existing?.byteLength,
+        newBytes: Buffer.byteLength(hunk.contents, "utf8"),
+      });
+      continue;
+    }
+    const sourcePath = resolveTargetPath(hunk.path, cwd);
+    const targetPath = hunk.movePath ? resolveTargetPath(hunk.movePath, cwd) : sourcePath;
+    if (!isProtectedRuleFile(targetPath)) continue;
+    const sourceExisting = await readExistingFile(sourcePath);
+    if (!sourceExisting) continue;
+    const destExisting = hunk.movePath ? await readExistingFile(targetPath) : sourceExisting;
+    let newBytes = sourceExisting.byteLength;
+    if (hunk.hasChanges) {
+      const needsTrailingNewline =
+        sourceExisting.byteLength > 0 && sourceExisting[sourceExisting.byteLength - 1] !== 0x0a;
+      const normalizedSourceBytes = sourceExisting.byteLength + (needsTrailingNewline ? 1 : 0);
+      newBytes = Math.max(0, normalizedSourceBytes + hunk.addedBytes - hunk.removedBytes);
+    }
+    evaluations.push({ filePath: targetPath, oldBytes: destExisting?.byteLength, newBytes });
+  }
+  return evaluations;
+}
+
 export function getDenyReason(evaluation: ISizeEvaluation): string | null {
   const { filePath, oldBytes, newBytes } = evaluation;
   if (newBytes <= MAX_RULE_BYTES) return null;
@@ -231,8 +356,17 @@ function formatOutput(harness: Harness, denyReason: string | null): string {
 
 export async function runGuard(harness: Harness, input: unknown): Promise<string> {
   if (!isRecord(input)) throw new Error("Hook input must be a JSON object");
-  const evaluation = harness === "antigravity" ? await evaluateAntigravity(input) : await evaluateClaudeCode(input);
-  const denyReason = evaluation === null ? null : getDenyReason(evaluation);
+  const evaluations =
+    harness === "antigravity"
+      ? [await evaluateAntigravity(input)].filter((item): item is ISizeEvaluation => item !== null)
+      : harness === "claude_code"
+        ? [await evaluateClaudeCode(input)].filter((item): item is ISizeEvaluation => item !== null)
+        : await evaluateCodex(input);
+  let denyReason: string | null = null;
+  for (const evaluation of evaluations) {
+    denyReason = getDenyReason(evaluation);
+    if (denyReason !== null) break;
+  }
   return formatOutput(harness, denyReason);
 }
 

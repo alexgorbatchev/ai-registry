@@ -3,7 +3,14 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { factory_testDirectory } from "./fixtures";
-import { getDenyReason, isProtectedRuleFile, MAX_RULE_BYTES, parseHarness, runGuard } from "../hooks/guardRuleSize";
+import {
+  getDenyReason,
+  isProtectedRuleFile,
+  MAX_RULE_BYTES,
+  parseApplyPatchHunks,
+  parseHarness,
+  runGuard,
+} from "../hooks/guardRuleSize";
 
 const SCRIPT_PATH = join(import.meta.dir, "../hooks/guardRuleSize.ts");
 
@@ -29,13 +36,14 @@ async function spawnHook(args: string[], stdin: string): Promise<{ stdout: strin
 }
 
 describe("parseHarness and isProtectedRuleFile", () => {
-  test("recognizes only antigravity and claude_code", () => {
+  test("recognizes antigravity, claude_code, and codex", () => {
     expect([
       parseHarness("antigravity"),
       parseHarness("claude_code"),
       parseHarness("codex"),
+      parseHarness("unknown"),
       parseHarness(undefined),
-    ]).toEqual(["antigravity", "claude_code", undefined, undefined]);
+    ]).toEqual(["antigravity", "claude_code", "codex", undefined, undefined]);
   });
 
   test.each([
@@ -415,6 +423,177 @@ describe("Claude Code Write, Edit, and MultiEdit", () => {
   });
 });
 
+describe("Codex apply_patch", () => {
+  test("enforces cap on Add File and ignores Delete File and non-rule files", async () => {
+    const dir = factory_testDirectory("codex-add");
+
+    expect(
+      await runGuard("codex", {
+        cwd: dir,
+        tool_name: "apply_patch",
+        tool_input: {
+          command: [
+            "*** Begin Patch",
+            "*** Environment ID: local",
+            "*** Add File: AGENTS.md",
+            `+${"a".repeat(23_999)}`,
+            "*** End Patch",
+          ].join("\n"),
+        },
+      }),
+    ).toBe("");
+
+    const deniedAdd = JSON.parse(
+      await runGuard("codex", {
+        cwd: dir,
+        tool_name: "apply_patch",
+        tool_input: {
+          command: ["*** Begin Patch", "*** Add File: AGENTS.md", `+${"a".repeat(24_000)}`, "*** End Patch"].join("\n"),
+        },
+      }),
+    );
+    expect(deniedAdd).toEqual({
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        permissionDecision: "deny",
+        permissionDecisionReason: expect.stringContaining("0 -> 24001 bytes; cap 24,000 bytes"),
+      },
+    });
+
+    expect(
+      await runGuard("codex", {
+        cwd: dir,
+        tool_name: "apply_patch",
+        tool_input: {
+          command: [
+            "*** Begin Patch",
+            "*** Delete File: AGENTS.md",
+            "*** Add File: README.md",
+            `+${"x".repeat(50_000)}`,
+            "*** End Patch",
+          ].join("\n"),
+        },
+      }),
+    ).toBe("");
+  });
+
+  test("enforces cap and ratchet on Update File, Move to, and multi-hunk patches", async () => {
+    const dir = factory_testDirectory("codex-update");
+    await writeFixtureFile(dir, "AGENTS.md", `${"a".repeat(23_990)}\n`); // 23991 bytes
+
+    // +9 bytes -> 24000 bytes (allow)
+    expect(
+      await runGuard("codex", {
+        cwd: dir,
+        tool_name: "apply_patch",
+        tool_input: {
+          command: [
+            "*** Begin Patch",
+            "*** Update File: AGENTS.md",
+            "@@",
+            "+12345678",
+            "*** End of File",
+            "*** End Patch",
+          ].join("\n"),
+        },
+      }),
+    ).toBe("");
+
+    // +10 bytes -> 24001 bytes (deny)
+    const deniedCross = JSON.parse(
+      await runGuard("codex", {
+        cwd: dir,
+        tool_name: "apply_patch",
+        tool_input: {
+          command: ["*** Begin Patch", "*** Update File: AGENTS.md", "@@", "+123456789", "*** End Patch"].join("\n"),
+        },
+      }),
+    );
+    expect(deniedCross.hookSpecificOutput.permissionDecision).toBe("deny");
+    expect(deniedCross.hookSpecificOutput.permissionDecisionReason).toContain("23991 -> 24001 bytes");
+
+    // Oversized file without trailing newline: shrinking allowed, growing denied
+    await writeFixtureFile(dir, "CLAUDE.md", `OLD_LONG_LINE\n${"b".repeat(25_000)}`);
+    expect(
+      await runGuard("codex", {
+        cwd: dir,
+        tool_name: "apply_patch",
+        tool_input: {
+          command: [
+            "*** Begin Patch",
+            "*** Update File: CLAUDE.md",
+            "@@",
+            "-OLD_LONG_LINE",
+            "+SHORT",
+            "*** End Patch",
+          ].join("\n"),
+        },
+      }),
+    ).toBe("");
+
+    const deniedOversizedGrow = JSON.parse(
+      await runGuard("codex", {
+        cwd: dir,
+        tool_name: "apply_patch",
+        tool_input: {
+          command: [
+            "*** Begin Patch",
+            "*** Update File: CLAUDE.md",
+            "@@",
+            "-OLD_LONG_LINE",
+            "+MUCH_LONGER_REPLACEMENT_LINE",
+            "*** End Patch",
+          ].join("\n"),
+        },
+      }),
+    );
+    expect(deniedOversizedGrow.hookSpecificOutput.permissionDecision).toBe("deny");
+    expect(deniedOversizedGrow.hookSpecificOutput.permissionDecisionReason).toContain(
+      "oversized rule files may only shrink",
+    );
+
+    // Move an oversized non-rule file to a new AGENTS.md -> denied
+    await writeFixtureFile(dir, "notes.md", "z".repeat(24_500));
+    const deniedMove = JSON.parse(
+      await runGuard("codex", {
+        cwd: dir,
+        tool_name: "apply_patch",
+        tool_input: {
+          command: ["*** Begin Patch", "*** Update File: notes.md", "*** Move to: sub/AGENTS.md", "*** End Patch"].join(
+            "\n",
+          ),
+        },
+      }),
+    );
+    expect(deniedMove.hookSpecificOutput.permissionDecision).toBe("deny");
+    expect(deniedMove.hookSpecificOutput.permissionDecisionReason).toContain("0 -> 24500 bytes");
+  });
+
+  test("handles malformed or non-apply_patch Codex inputs without blocking", async () => {
+    const dir = factory_testDirectory("codex-edge");
+    expect(parseApplyPatchHunks("not a patch")).toEqual([]);
+    expect(parseApplyPatchHunks("*** Begin Patch\nstray line\n*** End Patch")).toEqual([]);
+
+    const cases = [
+      { cwd: dir, tool_name: "Bash", tool_input: { command: "ls" } },
+      { cwd: dir, tool_name: "apply_patch", tool_input: null },
+      { cwd: dir, tool_name: "apply_patch", tool_input: { command: "" } },
+      {
+        cwd: dir,
+        tool_name: "apply_patch",
+        tool_input: {
+          command: ["*** Begin Patch", "*** Update File: missing/AGENTS.md", "@@", "+hello", "*** End Patch"].join(
+            "\n",
+          ),
+        },
+      },
+    ];
+    for (const payload of cases) {
+      expect(await runGuard("codex", payload)).toBe("");
+    }
+  });
+});
+
 describe("process entrypoint and fail-open contract", () => {
   test("rejects non-object input in runGuard", async () => {
     await expect(runGuard("antigravity", null)).rejects.toThrow("Hook input must be a JSON object");
@@ -473,8 +652,21 @@ describe("process entrypoint and fail-open contract", () => {
     expect([badJson.exitCode, badJson.stdout]).toEqual([1, ""]);
     expect(badJson.stderr).toContain("rule-size guard:");
 
-    const badHarness = await spawnHook(["codex"], "{}");
+    const badHarness = await spawnHook(["unknown"], "{}");
     expect([badHarness.exitCode, badHarness.stdout]).toEqual([1, ""]);
-    expect(badHarness.stderr).toContain("Usage: guardRuleSize.ts <antigravity|claude_code>");
+    expect(badHarness.stderr).toContain("Usage: guardRuleSize.ts <antigravity|claude_code|codex>");
+
+    const codexDenied = await spawnHook(
+      ["codex"],
+      JSON.stringify({
+        cwd: dir,
+        tool_name: "apply_patch",
+        tool_input: {
+          command: ["*** Begin Patch", "*** Add File: AGENTS.md", `+${"x".repeat(24_000)}`, "*** End Patch"].join("\n"),
+        },
+      }),
+    );
+    expect(codexDenied.exitCode).toBe(0);
+    expect(JSON.parse(codexDenied.stdout).hookSpecificOutput.permissionDecision).toBe("deny");
   });
 });

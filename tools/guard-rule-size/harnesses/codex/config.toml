@@ -1,0 +1,8 @@
+# The rule-file size guard. Untrusted hooks do not run: approve it once per machine with /hooks.
+[[hooks.PreToolUse]]
+matcher = "^apply_patch$"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'bun "$HOME/.claude/hooks/guardRuleSize.ts" codex'
+timeout = 10

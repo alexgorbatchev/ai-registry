@@ -1,15 +1,15 @@
 # Captures
 
-`captures.mjs` exports the settings and one capture per entry. Comments in the template explain the settings; `node refresh.mjs --help` lists the commands.
+`captures.ts` exports the settings and one capture per entry. Comments in the template explain the settings; `bun refresh.ts --help` lists the commands.
 
 Contents: [Requirements](#requirements), [Fields of a capture](#fields-of-a-capture), [Settings beside the captures](#settings-beside-the-captures), [Repeatable, publishable data](#repeatable-publishable-data), [GPUI applications](#gpui-applications), [Other sources](#other-sources).
 
 ## Requirements
 
-- Node 22 or newer, and `ffmpeg` 5.1 or newer with `ffprobe` on `PATH`, built with `libwebp` and `libvpx-vp9`.
+- Bun, and `ffmpeg` 5.1 or newer with `ffprobe` on `PATH`, built with `libwebp` and `libvpx-vp9`.
 - Playwright and its Chromium, for web pages only. The script uses the project's own `playwright`, `@playwright/test`, or `playwright-core`. In a project without one, add it as a development dependency at the version the owner's other projects pin. In a project without JavaScript, put it in `glossary/package.json` and ignore `glossary/node_modules/`.
 - `agent-snip` 1.4 or newer, for clips of native windows and Android devices only.
-- Keep `"type": "module"` in `glossary/package.json`; the site and scripts need it when the project itself uses CommonJS.
+- Keep `"type": "module"` in `glossary/package.json`; the scripts need it when the project itself uses CommonJS.
 
 ## Fields of a capture
 
@@ -63,7 +63,7 @@ A recording of `act` counts as changed only when two attempts look alike, and ne
 
 ## Repeatable, publishable data
 
-- Photograph seeded or stubbed data. Use `setup(page)` with `page.route`, a demo account, or a fixture database. Never photograph a real account, and never put credentials in `captures.mjs`; read them from the environment.
+- Photograph seeded or stubbed data. Use `setup(page)` with `page.route`, a demo account, or a fixture database. Never photograph a real account, and never put credentials in `captures.ts`; read them from the environment.
 - Freeze what changes between runs: `page.clock.setFixedTime` for dates, fixed seeds for generated content, and stubs for remote images and counters.
 - A still is taken once two consecutive pictures match. If it never settles, find what moves and stop it in `prepare`, or record a clip.
 
@@ -128,9 +128,9 @@ T01: {
 },
 ```
 
-`run` comes from `media.mjs`, `join` from `node:path`.
+`run` comes from `media.ts`, `join` from `node:path`.
 
-For a clip of a native window or an Android device, call `film` from `media.mjs`, which records with `agent-snip`. Load the `agent-snip` skill before choosing `target`, its options for what to record. Record only an instance started for the glossary with demo data: a window on an isolated display, or an emulator or device holding nothing personal.
+For a clip of a native window or an Android device, call `film` from `media.ts`, which records with `agent-snip`. Load the `agent-snip` skill before choosing `target`, its options for what to record. Record only an instance started for the glossary with demo data: a window on an isolated display, or an emulator or device holding nothing personal.
 
 ```js
 M04: {

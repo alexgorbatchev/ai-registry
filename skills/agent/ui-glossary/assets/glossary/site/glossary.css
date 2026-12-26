@@ -442,7 +442,7 @@ dd {
   outline-offset: 1px;
   box-shadow: 0 0 0 1px rgb(255 255 255 / 55%);
 }
-/* labels.js chooses the place. */
+/* labels.ts chooses the place. */
 .part strong {
   position: absolute;
   z-index: 1;

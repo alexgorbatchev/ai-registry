@@ -46,12 +46,12 @@ test("notices a clip that starts the same but ends differently", async () => {
 
 test("a failed capture keeps the good ones, names what to repeat and stops the application", async () => {
   const shop = await factory_shop();
-  shop.edit("glossary/captures.mjs", 'target: "#bar"', 'path: "/missing", target: "#bar"');
+  shop.edit("glossary/captures.ts", 'target: "#bar"', 'path: "/missing", target: "#bar"');
   const { status, output } = await shop.refresh("P01", "M02");
   expect(status).toBe(1);
   expect(output).toContain("P01  new");
   expect(output).toMatch(/M02 {2}failed {3}http.*\/missing answered 404/);
-  expect(output).toMatch(/Not replaced\. Try again with: node .*refresh\.mjs M02\n/);
+  expect(output).toMatch(/Not replaced\. Try again with: bun .*refresh\.ts M02\n/);
   expect(readdirSync(shop.media)).toEqual(["P01.webp"]);
   expect(await answers(shop.port)).toBe(false);
 });
@@ -59,10 +59,10 @@ test("a failed capture keeps the good ones, names what to repeat and stops the a
 test("says why a picture can't be used", async () => {
   const shop = await factory_shop();
   shop.edit("app.html", "</style>", "#bar { animation: x 1s infinite } @keyframes x { to { left: 0 } }</style>");
-  shop.edit("glossary/captures.mjs", "20 + 100 * t", "20");
+  shop.edit("glossary/captures.ts", "20 + 100 * t", "20");
   shop.edit("app.html", "#bar { animation", "#unused { animation");
-  shop.edit("glossary/captures.mjs", 'target: "#filters"', 'target: "#filters", viewport: { width: 150, height: 300 }');
-  shop.edit("glossary/captures.mjs", "waitForTimeout(400)", "waitForTimeout(4000)");
+  shop.edit("glossary/captures.ts", 'target: "#filters"', 'target: "#filters", viewport: { width: 150, height: 300 }');
+  shop.edit("glossary/captures.ts", "waitForTimeout(400)", "waitForTimeout(4000)");
   const { status, output } = await shop.refresh();
   expect(status).toBe(1);
   expect(output).toMatch(/P01 {2}failed {3}The target is 200×80, larger than its window/);
@@ -85,7 +85,7 @@ test("pages that throw or never settle fail instead of being documented", async 
 test("waits for late images and dims what surrounds a spotlit part", async () => {
   const shop = await factory_shop();
   shop.edit("app.html", ">Filters<", '><img src="/late.svg" /><');
-  shop.edit("glossary/captures.mjs", 'target: "#filters"', 'target: "#filters", spotlight: true');
+  shop.edit("glossary/captures.ts", 'target: "#filters"', 'target: "#filters", spotlight: true');
   expect((await shop.refresh("P01")).output).toBe("P01  new\n");
   const pixel = async (x: number, y: number) => {
     const crop = ["-vf", `crop=1:1:${x}:${y}`, "-pix_fmt", "rgb24", "-f", "rawvideo", "-"];
@@ -101,9 +101,9 @@ test("waits for late images and dims what surrounds a spotlit part", async () =>
 
 test.each([900, 3000])("records an interaction again when it ran %d ms late", async (delay) => {
   const shop = await factory_shop();
-  shop.edit("glossary/captures.mjs", "export default {", 'import { rmSync } from "node:fs";\nexport default {');
+  shop.edit("glossary/captures.ts", "export default {", 'import { rmSync } from "node:fs";\nexport default {');
   shop.edit(
-    "glossary/captures.mjs",
+    "glossary/captures.ts",
     "await page.waitForTimeout(400);",
     `try { rmSync("late"); await page.waitForTimeout(${delay}); } catch {} await page.waitForTimeout(400);`,
   );

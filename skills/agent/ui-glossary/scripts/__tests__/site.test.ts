@@ -12,7 +12,12 @@ let server: ReturnType<typeof Bun.serve>;
 beforeAll(async () => {
   shop = await factory_shop(mkdtempSync(join(tmpdir(), "glossary-site-")));
   const screens = 'screens: { "Main window": { parts: ["P01", "M01"] } },';
-  shop.edit("glossary/captures.mjs", "  serve:", `  ${screens}\n  serve:`);
+  shop.edit("glossary/captures.ts", "  serve:", `  ${screens}\n  serve:`);
+  shop.edit(
+    "glossary/entries.ts",
+    'const adjustments = [["Width", "How wide it is."]];',
+    'const adjustments = [["Width", "How wide it is."], ["Density", "How tight it is."], ["Shade", "How dark it is."]];',
+  );
   expect((await shop.refresh()).status).toBe(0);
   server = Bun.serve({
     port: 0,
@@ -50,6 +55,8 @@ test("lists, searches, filters and links to entries", async () => {
     "Menu slide",
     "Progress bar",
   ]);
+  expect(await page.locator("#P01 dl dt").allTextContents()).toEqual(["Width", "Density", "Shade"]);
+  expect(await page.locator("#P01 .note").isVisible()).toBe(false);
   await page.waitForFunction(() => document.querySelector<HTMLImageElement>("#P01 img")?.naturalWidth === 320);
   await page.fill("#search", "facets");
   expect(await page.locator("article:visible h2").allTextContents()).toEqual(["Filter bar"]);

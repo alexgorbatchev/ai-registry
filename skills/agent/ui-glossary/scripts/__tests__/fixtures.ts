@@ -46,7 +46,7 @@ export const entries = [
 
 const CAPTURES = `export default {
   url: "http://127.0.0.1:PORT",
-  serve: ["node", "app.mjs", "PORT"],
+  serve: ["bun", "app.ts", "PORT"],
   root: new URL("..", import.meta.url),
   scale: 1,
   fps: 10,
@@ -58,7 +58,7 @@ const CAPTURES = `export default {
       async act(page) { await page.waitForTimeout(400); await page.click("#open"); },
     },
     M02: {
-      source: ["app.html", "app.mjs"], target: "#bar", seconds: 1,
+      source: ["app.html", "app.ts"], target: "#bar", seconds: 1,
       frame: (page, t) => page.evaluate((t) => { document.querySelector("#bar").style.width = 20 + 100 * t + "px"; }, t),
     },
   },
@@ -72,6 +72,7 @@ export interface IShop {
   media: string;
   port: number;
   edit: Edit;
+  build: () => Promise<{ status: number; output: string }>;
   refresh: (...args: string[]) => Promise<{ status: number; output: string }>;
 }
 
@@ -92,10 +93,10 @@ export async function factory_shop(root = factory_testDirectory("glossary-")): P
   cpSync(TEMPLATE, glossary, { recursive: true });
   mkdirSync(join(root, "node_modules"));
   symlinkSync(PLAYWRIGHT, join(root, "node_modules/playwright-core"));
-  writeFileSync(join(root, "app.mjs"), APP);
+  writeFileSync(join(root, "app.ts"), APP);
   writeFileSync(join(root, "app.html"), PAGE);
-  writeFileSync(join(glossary, "captures.mjs"), CAPTURES.replaceAll("PORT", String(port)));
-  writeFileSync(join(glossary, "site/entries.js"), ENTRIES);
+  writeFileSync(join(glossary, "captures.ts"), CAPTURES.replaceAll("PORT", String(port)));
+  writeFileSync(join(glossary, "entries.ts"), ENTRIES);
   return {
     root,
     port,
@@ -106,8 +107,21 @@ export async function factory_shop(root = factory_testDirectory("glossary-")): P
         throw new Error(`${path} doesn't contain ${from}`);
       writeFileSync(join(root, path), text.replace(from, to));
     },
+    async build() {
+      const child = Bun.spawn(["bun", join(glossary, "build.ts")], {
+        cwd: root,
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      const [output, errors, status] = await Promise.all([
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+        child.exited,
+      ]);
+      return { status, output: output + errors };
+    },
     async refresh(...args) {
-      const child = Bun.spawn(["node", join(glossary, "refresh.mjs"), ...args], {
+      const child = Bun.spawn(["bun", join(glossary, "refresh.ts"), ...args], {
         cwd: root,
         stdout: "pipe",
         stderr: "pipe",

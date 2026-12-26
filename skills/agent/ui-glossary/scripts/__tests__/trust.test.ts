@@ -25,7 +25,7 @@ test("notices a color change nobody would see at a glance, in stills and drawn c
 test("replaces a clip whose movement lasts just as long but is timed differently", async () => {
   const shop = await factory_shop();
   await shop.refresh("M02");
-  shop.edit("glossary/captures.mjs", "20 + 100 * t", "20 + 100 * t * t");
+  shop.edit("glossary/captures.ts", "20 + 100 * t", "20 + 100 * t * t");
   expect((await shop.refresh("M02", "--check")).output).toMatch(/^M02 {2}changed/);
 });
 
@@ -33,7 +33,7 @@ test("replaces the still of a drawn clip when only its moment changes", async ()
   const shop = await factory_shop();
   await shop.refresh("M02");
   const poster = readFileSync(join(shop.media, "M02.webp"));
-  shop.edit("glossary/captures.mjs", 'target: "#bar", seconds: 1', 'target: "#bar", poster: 0.1, seconds: 1');
+  shop.edit("glossary/captures.ts", 'target: "#bar", seconds: 1', 'target: "#bar", poster: 0.1, seconds: 1');
   expect((await shop.refresh("M02")).output).toMatch(/^M02 {2}changed/);
   expect(readFileSync(join(shop.media, "M02.webp")).equals(poster)).toBe(false);
 });
@@ -43,9 +43,9 @@ test("replaces nothing when recordings of an interaction disagree with each othe
   await shop.refresh("M01");
   const clip = readFileSync(join(shop.media, "M01.webm"));
   // Every recording opens the menu to another width.
-  shop.edit("glossary/captures.mjs", "export default {", "let width = 0;\nexport default {");
+  shop.edit("glossary/captures.ts", "export default {", "let width = 0;\nexport default {");
   shop.edit(
-    "glossary/captures.mjs",
+    "glossary/captures.ts",
     'await page.click("#open");',
     'width += 70; await page.addStyleTag({ content: `#menu.open { width: ${width}px !important }` }); await page.click("#open");',
   );
@@ -75,9 +75,9 @@ test("refuses an application it didn't start, unless told to use it", async () =
 
 test("an interrupted run leaves no files and stops the application", async () => {
   const shop = await factory_shop();
-  shop.edit("glossary/captures.mjs", "waitForTimeout(400)", "waitForTimeout(60000)");
-  shop.edit("glossary/captures.mjs", "seconds: 2,", "seconds: 90,");
-  const child = Bun.spawn(["node", join(shop.root, "glossary/refresh.mjs"), "M01"], {
+  shop.edit("glossary/captures.ts", "waitForTimeout(400)", "waitForTimeout(60000)");
+  shop.edit("glossary/captures.ts", "seconds: 2,", "seconds: 90,");
+  const child = Bun.spawn(["bun", join(shop.root, "glossary/refresh.ts"), "M01"], {
     cwd: shop.root,
     stdout: "ignore",
     stderr: "ignore",
@@ -94,15 +94,15 @@ test("an interrupted run leaves no files and stops the application", async () =>
 
 test("names what is missing instead of repeating a tool's first line", async () => {
   const shop = await factory_shop();
-  shop.edit("glossary/captures.mjs", 'target: "#filters"', 'target: "#gone"');
+  shop.edit("glossary/captures.ts", 'target: "#filters"', 'target: "#gone"');
   shop.edit(
-    "glossary/captures.mjs",
-    'source: ["app.html", "app.mjs"], target: "#bar", seconds: 1,',
-    'source: "app.html", seconds: 1, async produce(directory) { const { run } = await import("./media.mjs"); await run("node", ["-e", "console.error(\'compiling\\\\nno display found\'); process.exit(3)"]); },',
+    "glossary/captures.ts",
+    'source: ["app.html", "app.ts"], target: "#bar", seconds: 1,',
+    'source: "app.html", seconds: 1, async produce(directory) { const { run } = await import("./media"); await run("bun", ["-e", "console.error(\'compiling\\\\nno display found\'); process.exit(3)"]); return directory; },',
   );
   const { output } = await shop.refresh("P01", "M02");
   expect(output).toContain("P01  failed   Nothing visible matched `#gone` within 10 seconds");
-  expect(output).toMatch(/M02 {2}failed {3}node failed \(3\):/);
+  expect(output).toMatch(/M02 {2}failed {3}bun failed \(3\):/);
   expect(output).toContain("no display found");
 
   mkdirSync(join(shop.root, "bin"));
@@ -110,7 +110,7 @@ test("names what is missing instead of repeating a tool's first line", async () 
     mode: 0o755,
   });
   shop.edit(
-    "glossary/captures.mjs",
+    "glossary/captures.ts",
     "export default {",
     'process.env.PATH = process.cwd() + "/bin:" + process.env.PATH;\nexport default {',
   );
@@ -123,14 +123,14 @@ test("names what is missing instead of repeating a tool's first line", async () 
 test("shortens a movie that runs on, and refuses one that ends too early", async () => {
   const shop = await factory_shop();
   const movie = (duration: number) =>
-    `produce: async (directory) => { const { run } = await import("./media.mjs"); const path = directory + "/a.mp4"; ` +
+    `produce: async (directory) => { const { run } = await import("./media"); const path = directory + "/a.mp4"; ` +
     `await run("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc=size=640x384:rate=30:duration=${duration}", path]); return path; }`;
-  shop.edit("glossary/captures.mjs", 'target: "#bar"', movie(3));
+  shop.edit("glossary/captures.ts", 'target: "#bar"', movie(3));
   expect(await shop.refresh("M02")).toEqual({ status: 0, output: "M02  new\n" });
   const probe =
     await Bun.$`ffprobe -v error -count_packets -show_entries stream=nb_read_packets -of csv=p=0 ${join(shop.media, "M02.webm")}`.quiet();
   expect(probe.stdout.toString().trim()).toBe("10");
-  shop.edit("glossary/captures.mjs", "duration=3", "duration=0.5");
+  shop.edit("glossary/captures.ts", "duration=3", "duration=0.5");
   expect((await shop.refresh("M02")).output).toMatch(/M02 {2}failed {3}The movie is only about 0\.\d of the 1 seconds/);
 });
 

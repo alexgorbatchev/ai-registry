@@ -1,10 +1,11 @@
-import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
 import { existsSync } from "node:fs";
-import { writeDifference } from "./media.mjs";
+import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
+import { basename, extname, join } from "node:path";
+import { writeDifference } from "./media";
+import type { IChangeOutcome, IEntry, IGlossary } from "./types";
 
 /** One outcome as a line for the terminal. */
-export function describeChange({ error, change, isChanged, isMoved }) {
+export function describeChange({ error, change, isChanged, isMoved }: IChangeOutcome): string {
   if (error) {
     // The reason is in the first line, and for a command also at the end of what it printed.
     const [first, ...rest] = error.message.trim().split("\n");
@@ -12,10 +13,12 @@ export function describeChange({ error, change, isChanged, isMoved }) {
   }
   if (change === Infinity) return "new";
   if (!isChanged) return "same";
-  return `changed  ${(100 * change).toFixed(2)}% of pixels${isMoved ? ", and its parts moved" : ""}`;
+  return `changed  ${(100 * (change ?? 0)).toFixed(2)}% of pixels${isMoved ? ", and its parts moved" : ""}`;
 }
 
-const escape = (text) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
+function escapeHtml(text: string): string {
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
+}
 
 const style = `
 :root { color-scheme: light dark; font: 15px/1.5 system-ui, sans-serif }
@@ -27,32 +30,41 @@ p, dl { max-width: 80ch; margin: 6px 0 } dt { font-weight: 600 } dt, dd { displa
 figure { margin: 0 } img, video { width: 100%; border: 1px solid #8886 } figcaption { color: GrayText }
 @media (max-width: 800px) { .row { grid-template-columns: 1fr } }`;
 
-function picture(label, file) {
+function picture(label: string, file: string): string {
   const isClip = file.endsWith(".webm");
   const media = isClip ? `<video src="${file}" muted loop autoplay controls></video>` : `<img src="${file}" alt="" />`;
   return `<figure>${media}<figcaption>${label}</figcaption></figure>`;
 }
 
-function describeEntry({ description, adjustments }) {
-  const rows = adjustments.map(([term, meaning]) => `<div><dt>${escape(term)}</dt><dd>${escape(meaning)}</dd></div>`);
-  return `<p>${escape(description)}</p><dl>${rows.join("")}</dl>`;
+function describeEntry({ description, adjustments }: IEntry): string {
+  const rows = adjustments.map(
+    ([term, meaning]) => `<div><dt>${escapeHtml(term)}</dt><dd>${escapeHtml(meaning)}</dd></div>`,
+  );
+  return `<p>${escapeHtml(description)}</p><dl>${rows.join("")}</dl>`;
 }
 
 /**
  * Write a page that shows everything new or changed: old, new, and what differs, beside the text
  * that must still describe it. Returns its path, or nothing when there is nothing to compare.
  */
-export async function writeSheet(directory, outcomes, { entries }) {
+export async function writeSheet(
+  directory: string,
+  outcomes: ReadonlyMap<string, IChangeOutcome>,
+  { entries }: Pick<IGlossary, "entries">,
+): Promise<string | undefined> {
   await rm(directory, { recursive: true, force: true });
   const changed = [...outcomes].filter(([, { error, isChanged }]) => !error && isChanged);
-  if (!changed.length) return;
+  if (!changed.length) return undefined;
   await mkdir(directory, { recursive: true });
-  const sections = [];
+  const sections: string[] = [];
   for (const [name, { files, change, frame, live, ...outcome }] of changed) {
-    const [{ from, to }] = files;
-    const [stem, extension] = basename(from).split(".");
+    const primary = files?.[0];
+    if (!primary) continue;
+    const { from, to } = primary;
+    const extension = extname(from).slice(1);
+    const stem = basename(from, extname(from));
     const [before, after, diff] = [`${stem}-old.${extension}`, `${stem}-new.${extension}`, `${stem}-difference.webp`];
-    const pictures = [];
+    const pictures: string[] = [];
     if (existsSync(to)) {
       await copyFile(to, join(directory, before));
       pictures.push(picture("Before", before));
@@ -62,12 +74,13 @@ export async function writeSheet(directory, outcomes, { entries }) {
     const isComparable =
       change !== Infinity &&
       (await writeDifference(to, from, join(directory, diff), { frame, live }).catch(() => false));
-    if (isComparable)
+    if (isComparable) {
       pictures.push(picture(extension === "webm" ? "Different in red, where most differs" : "Different in red", diff));
+    }
     const entry = entries.find(({ code }) => code === name);
     const title = entry ? `${name} ${entry.name}` : name;
     const state = describeChange({ change, isChanged: true, ...outcome });
-    const heading = `<h2>${escape(title)} <small>${state}</small></h2>`;
+    const heading = `<h2>${escapeHtml(title)} <small>${state}</small></h2>`;
     sections.push(
       `<section>${heading}${entry ? describeEntry(entry) : ""}<div class="row">${pictures.join("")}</div></section>`,
     );

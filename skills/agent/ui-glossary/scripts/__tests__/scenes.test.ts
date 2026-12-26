@@ -14,7 +14,7 @@ if (names.includes("broken")) {
   console.error("unknown scene \`broken\`");
   process.exit(1);
 }
-const draw = (path, boxes) => execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=0x00ff00:size=800x1600", "-frames:v", "1", "-vf", boxes, path]);
+const draw = (path: string, boxes: string) => execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=0x00ff00:size=800x1600", "-frames:v", "1", "-vf", boxes, path]);
 for (const name of names) {
   draw(output + "/" + name + ".png", "drawbox=100:1200:200:100:red:fill");
   if (name !== "grow") continue;
@@ -29,9 +29,9 @@ writeFileSync(output + "/manifest.json", JSON.stringify(names.map((name) => (
 
 async function factory_native(): Promise<IShop> {
   const shop = await factory_shop();
-  writeFileSync(join(shop.root, "shots.mjs"), RUNNER);
-  shop.edit("glossary/captures.mjs", "  serve:", '  scenes: { phone: ["node", "shots.mjs"] },\n  serve:');
-  shop.edit("glossary/captures.mjs", 'target: "#filters"', 'scene: "phone/home"');
+  writeFileSync(join(shop.root, "shots.ts"), RUNNER);
+  shop.edit("glossary/captures.ts", "  serve:", '  scenes: { phone: ["bun", "shots.ts"] },\n  serve:');
+  shop.edit("glossary/captures.ts", 'target: "#filters"', 'scene: "phone/home"');
   return shop;
 }
 
@@ -53,7 +53,7 @@ test("shows a whole phone screen on a clear background", async () => {
 
 test("crops a native scene to a spotlit part", async () => {
   const shop = await factory_native();
-  shop.edit("glossary/captures.mjs", 'scene: "phone/home"', `scene: "phone/home", spotlight: true, ${button}`);
+  shop.edit("glossary/captures.ts", 'scene: "phone/home"', `scene: "phone/home", spotlight: true, ${button}`);
   expect((await shop.refresh("P01")).status).toBe(0);
   const still = join(shop.media, "P01.webp");
   // The window starts at x = 0, so the button stays left of the centre.
@@ -68,7 +68,7 @@ test("crops a native scene to a spotlit part", async () => {
 
 test("runs each command once and turns saved frames into a clip", async () => {
   const shop = await factory_native();
-  shop.edit("glossary/captures.mjs", 'target: "#bar", seconds: 1,', `scene: "phone/grow", ${button}, seconds: 1,`);
+  shop.edit("glossary/captures.ts", 'target: "#bar", seconds: 1,', `scene: "phone/grow", ${button}, seconds: 1,`);
   const { status, output } = await shop.refresh("P01", "M02");
   expect(output).toContain("M02  new\nP01  new\n");
   expect(status).toBe(0);
@@ -81,16 +81,16 @@ test("runs each command once and turns saved frames into a clip", async () => {
 
 test("explains native captures that can't work", async () => {
   const shop = await factory_native();
-  shop.edit("glossary/captures.mjs", "phone/home", "phone/broken");
+  shop.edit("glossary/captures.ts", "phone/home", "phone/broken");
   const broken = await shop.refresh("P01");
   expect(broken.status).toBe(2);
   expect(broken.output).toContain("unknown scene `broken`");
-  shop.edit("glossary/captures.mjs", "phone/broken", "tablet/home");
+  shop.edit("glossary/captures.ts", "phone/broken", "tablet/home");
   expect((await shop.refresh("P01")).output).toContain(
     "P01: scene tablet/home doesn't start with the name of a command",
   );
-  shop.edit("glossary/captures.mjs", 'scene: "tablet/home"', 'scene: "phone/home"');
-  shop.edit("glossary/captures.mjs", 'target: "#bar", seconds: 1,', 'scene: "phone/home", seconds: 1,');
+  shop.edit("glossary/captures.ts", 'scene: "tablet/home"', 'scene: "phone/home"');
+  shop.edit("glossary/captures.ts", 'target: "#bar", seconds: 1,', 'scene: "phone/home", seconds: 1,');
   expect((await shop.refresh("M02")).output).toContain(
     "M02  failed   The scene saved no pictures in $GLOSSARY_FRAMES/home",
   );
@@ -99,25 +99,25 @@ test("explains native captures that can't work", async () => {
 test("marks a part from another scene where its box says", async () => {
   const shop = await factory_native();
   shop.edit(
-    "glossary/captures.mjs",
+    "glossary/captures.ts",
     "  scenes:",
     '  screens: { Home: { scene: "phone/other", parts: ["P01"] } },\n  scenes:',
   );
   expect((await shop.refresh("--offline")).output).toContain("Home: on a scene, `parts` gives each code a box");
-  shop.edit("glossary/captures.mjs", '["P01"]', "{ P01: { x: 5, y: 6, width: 70, height: 80 } }");
+  shop.edit("glossary/captures.ts", '["P01"]', "{ P01: { x: 5, y: 6, width: 70, height: 80 } }");
   expect((await shop.refresh("P01")).output).toContain("Home  new\n");
-  const { screens } = await import(join(shop.root, "glossary/site/screens.js"));
+  const { screens } = await import(join(shop.root, "glossary/screens.ts"));
   expect(screens[0].parts).toEqual([{ code: "P01", x: 5, y: 6, width: 70, height: 80 }]);
-  shop.edit("glossary/captures.mjs", "{ P01: { x", "{ Z99: { x");
+  shop.edit("glossary/captures.ts", "{ P01: { x", "{ Z99: { x");
   expect((await shop.refresh("--offline")).output).toContain("Home: Z99 is no capture");
 });
 
 test("marks parts on their screen, with a box the scene can measure itself", async () => {
   const shop = await factory_native();
-  shop.edit("glossary/captures.mjs", 'scene: "phone/home"', 'scene: "phone/home", target: "scene"');
-  shop.edit("glossary/captures.mjs", "  scenes:", '  screens: { "Phone, home": { scene: "phone/home" } },\n  scenes:');
+  shop.edit("glossary/captures.ts", 'scene: "phone/home"', 'scene: "phone/home", target: "scene"');
+  shop.edit("glossary/captures.ts", "  scenes:", '  screens: { "Phone, home": { scene: "phone/home" } },\n  scenes:');
   expect((await shop.refresh("P01")).output).toContain("Phone, home  new\n");
-  const { screens } = await import(join(shop.root, "glossary/site/screens.js"));
+  const { screens } = await import(join(shop.root, "glossary/screens.ts"));
   const part = { code: "P01", x: 50, y: 600, width: 100, height: 50 };
   expect(screens).toEqual([{ name: "Phone, home", file: "phone-home.webp", width: 400, height: 800, parts: [part] }]);
   const [red = 0, green = 255] = await pixel(join(shop.root, "glossary/site/screens/phone-home.webp"), 200, 1250);
@@ -125,14 +125,14 @@ test("marks parts on their screen, with a box the scene can measure itself", asy
   expect(green).toBeLessThan(5);
 
   // The part moves without its picture changing, because the picture follows it.
-  shop.edit("shots.mjs", "y: 600", "y: 590");
+  shop.edit("shots.ts", "y: 600", "y: 590");
   expect((await shop.refresh("P01")).output).toMatch(/Phone, home {2}changed {2}0\.00% of pixels, and its parts moved/);
-  shop.edit("glossary/captures.mjs", "Phone, home", "Start");
+  shop.edit("glossary/captures.ts", "Phone, home", "Start");
   const { output } = await shop.refresh("--offline");
   expect(output).toContain("Start: this screen was never photographed");
   expect(output).toContain("Phone, home: not in `screens` any more");
   await shop.refresh("P01");
   expect(readdirSync(join(shop.root, "glossary/site/screens"))).toEqual(["start.webp"]);
-  shop.edit("glossary/captures.mjs", 'target: "scene"', 'scene: "phone/other", target: "scene"');
+  shop.edit("glossary/captures.ts", 'target: "scene"', 'scene: "phone/other", target: "scene"');
   expect((await shop.refresh("P01")).output).toContain("P01  failed   Scene phone/other reported no box");
 });

@@ -28,7 +28,7 @@ fix:
     {{ tools }}/oxlint -c {{ settings }}/.oxlintrc.json --fix {{ sources }}
     {{ tools }}/oxfmt -c {{ settings }}/.oxfmtrc.json {{ sources }}
 
-# Run the template's tests; needs ffmpeg and Node
+# Run the template's tests; needs ffmpeg and Bun
 test: setup
     bash ../../../packages/registry-cli/src/bin/run-tests.sh bun test --parallel=3 --timeout={{ test_timeout }} scripts/__tests__
 

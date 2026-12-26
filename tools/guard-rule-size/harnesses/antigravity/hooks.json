@@ -1,0 +1,16 @@
+{
+  "guard-rule-size": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "bun \"$HOME/.claude/hooks/guardRuleSize.ts\" antigravity",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "write_file|edit_file"
+      }
+    ]
+  }
+}

@@ -16,7 +16,7 @@ The ignored `tools/dotfiles-managed-skills/` overlay holds skills published by p
 
 ## Names
 
-- `guard-<name>/` holds one command guard: a `PreToolUse` hook that blocks one class of shell commands. Keep each guard in its own folder so deleting the folder removes only that guard.
+- `guard-<name>/` holds one guard: a `PreToolUse` hook that blocks one class of tool calls. Keep each guard in its own folder so deleting the folder removes only that guard.
 - A leading dot disables a tool (for example `.orca/` or `.omnigraph/`): the build, `just tools` and root `just typecheck` skip hidden directories. Remove the dot to enable the tool.
 - Other tools are named after the tool or the host they integrate with, such as `claudecode-statusline/` or `t3code-antigravity/`.
 

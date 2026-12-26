@@ -532,6 +532,9 @@ async function buildOutputs(options: IBuildOptions, canRecoverEdits: boolean): P
     settings,
     refresh: options.refresh,
   });
+  for (const unifiedHarnessPlugin of unifiedHarnessPlugins) {
+    await unifiedHarnessPlugin.validateOutput?.(GENERATED_OUTPUT_STAGING_DIR);
+  }
   const nextManagedEntries = await collectGeneratedOutputEntries(GENERATED_OUTPUT_STAGING_DIR, unmanagedPaths);
 
   // Record both sides of an interrupted refresh before replacing any prompt.

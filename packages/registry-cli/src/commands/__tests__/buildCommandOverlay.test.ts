@@ -358,4 +358,30 @@ describe("buildCommand with overlay", () => {
     ).rejects.toThrow(`Overlay harness files must layer a synced settings file`);
     expect(existsSync(join(registryPaths.output, "manifest.json"))).toBe(false);
   });
+
+  it("enforces the 24,000-byte gate on rendered Antigravity AGENTS.md including injected sections", async () => {
+    const options = { hasAutoConfirm: true, registryPaths, loadShellEnvironment: loadTestShellEnvironment };
+    await Bun.write(registryPaths.systemPrompt, "a".repeat(23_980) + "\n");
+    await Bun.write(
+      join(overlayDir, "injectors", "extra.ts"),
+      `
+      let calls = 0;
+      export default {
+        connect: () => ({}),
+        refresh: async () => "x".repeat(++calls === 1 ? 17 : 18),
+        render: (text) => String(text),
+      };
+      `,
+    );
+
+    // 23981 + "\n" (1) + 17 + "\n" (1) = 24000 bytes -> passes
+    await buildCommand({ ...options, refresh: ["extra"] });
+    expect((await Bun.file(join(registryPaths.output, "antigravity/AGENTS.md")).bytes()).byteLength).toBe(24_000);
+
+    // Pushing one byte over via injected section fails before updating .output/
+    await expect(buildCommand({ ...options, refresh: ["extra"] })).rejects.toThrow(
+      "Rendered Antigravity AGENTS.md is 24001 bytes, exceeding the 24,000-byte limit.",
+    );
+    expect((await Bun.file(join(registryPaths.output, "antigravity/AGENTS.md")).bytes()).byteLength).toBe(24_000);
+  });
 });

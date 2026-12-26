@@ -14,6 +14,7 @@ import { injectDisableModelInvocation } from "../../lib/userSkillUtils";
 const ANTIGRAVITY_OUTPUT_DIR_NAME = "antigravity";
 // Antigravity loads `~/.gemini/config/AGENTS.md` as a global rule.
 const RULES_FILE_NAME = "AGENTS.md";
+const MAX_RULES_BYTES = 24_000;
 const SKILLS_DIR_NAME = "skills";
 // `agy mcp add` rewrites this file by renaming a new copy over it, which replaces a
 // symlink with a regular file. Bootstrap therefore writes its `mcpServers` entries into
@@ -71,6 +72,16 @@ async function buildOutput(context: IHarnessBuildContext): Promise<void> {
   await logHarnessSkillOverrides(context, ANTIGRAVITY_OUTPUT_DIR_NAME);
 }
 
+async function validateOutput(outputDir: string): Promise<void> {
+  const rulesPath = join(outputDir, ANTIGRAVITY_OUTPUT_DIR_NAME, RULES_FILE_NAME);
+  const byteLength = (await Bun.file(rulesPath).bytes()).byteLength;
+  if (byteLength > MAX_RULES_BYTES) {
+    throw new Error(
+      `Rendered Antigravity ${RULES_FILE_NAME} is ${byteLength} bytes, exceeding the ${MAX_RULES_BYTES.toLocaleString("en-US")}-byte limit. Trim system/system.md or injected system sections.`,
+    );
+  }
+}
+
 async function getBootstrapTargets(outputDir: string): Promise<IBootstrapTarget[]> {
   const sourcePath = join(outputDir, ANTIGRAVITY_OUTPUT_DIR_NAME);
   const configDir = getConfigDir();
@@ -104,6 +115,7 @@ async function getBootstrapTargets(outputDir: string): Promise<IBootstrapTarget[
 const plugin: IUnifiedHarnessPlugin = {
   target: ANTIGRAVITY_OUTPUT_DIR_NAME,
   buildOutput,
+  validateOutput,
   getBootstrapTargets,
 };
 

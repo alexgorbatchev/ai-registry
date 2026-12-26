@@ -218,4 +218,17 @@ describe("Antigravity harness build plugin", () => {
       join(repositoryRoot, "system", "system.md"),
     );
   });
+
+  it("validates that rendered AGENTS.md stays within the 24,000-byte UTF-8 limit", async () => {
+    assert(plugin.validateOutput);
+    const outputDir = await createTestDirectory();
+
+    await writeTestFile(outputDir, "antigravity/AGENTS.md", "—".repeat(8_000));
+    await expect(plugin.validateOutput(outputDir)).resolves.toBeUndefined();
+
+    await writeTestFile(outputDir, "antigravity/AGENTS.md", "—".repeat(8_001));
+    await expect(plugin.validateOutput(outputDir)).rejects.toThrow(
+      "Rendered Antigravity AGENTS.md is 24003 bytes, exceeding the 24,000-byte limit.",
+    );
+  });
 });

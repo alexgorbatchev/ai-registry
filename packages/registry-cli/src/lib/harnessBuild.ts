@@ -99,6 +99,7 @@ export type IBootstrapTarget =
 export type IUnifiedHarnessPlugin = {
   target: string;
   buildOutput(context: IHarnessBuildContext): Promise<void>;
+  validateOutput?(outputDir: string): Promise<void>;
   getBootstrapTargets?(outputDir: string): Promise<IBootstrapTarget[]>;
   // Lines bootstrap prints once outputs are applied, such as settings the harness still needs the person to approve.
   reportAfterBootstrap?(): Promise<string[]>;

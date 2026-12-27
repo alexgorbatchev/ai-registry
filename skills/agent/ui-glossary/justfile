@@ -1,6 +1,5 @@
 # Development recipes for the glossary template bundled with this skill. Generated skill copies omit this file
-# and the tests (see .registry-ignore). Formatting and lint reuse the registry-cli package's tools and settings.
-tools := "../../../packages/registry-cli/node_modules/.bin"
+# and the tests (see .registry-ignore). Formatting and lint reuse the registry-cli package's settings.
 settings := "../../../packages/registry-cli"
 sources := "assets/glossary scripts"
 
@@ -13,20 +12,20 @@ setup:
 
 # Apply formatting
 fmt:
-    {{ tools }}/oxfmt -c {{ settings }}/.oxfmtrc.json {{ sources }}
+    bun fmt --no-script --config={{ settings }}/.oxfmtrc.json {{ sources }}
 
 # Fail on unformatted files without rewriting them
 fmt-check:
-    {{ tools }}/oxfmt -c {{ settings }}/.oxfmtrc.json --check {{ sources }}
+    bun fmt --no-script --config={{ settings }}/.oxfmtrc.json --check {{ sources }}
 
 # Lint
 lint:
-    {{ tools }}/oxlint -c {{ settings }}/.oxlintrc.json --deny-warnings {{ sources }}
+    bun lint --no-script --config={{ settings }}/.oxlintrc.json --deny-warnings {{ sources }}
 
 # Apply lint fixes and formatting
 fix:
-    {{ tools }}/oxlint -c {{ settings }}/.oxlintrc.json --fix {{ sources }}
-    {{ tools }}/oxfmt -c {{ settings }}/.oxfmtrc.json {{ sources }}
+    bun lint --no-script --config={{ settings }}/.oxlintrc.json --fix {{ sources }}
+    bun fmt --no-script --config={{ settings }}/.oxfmtrc.json {{ sources }}
 
 # Run the template's tests; needs ffmpeg and Bun
 test: setup

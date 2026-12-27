@@ -19,7 +19,7 @@ setup:
 
 # Type check every TypeScript source in the repository
 typecheck:
-    bun run tsc -p tsconfig.json
+    bun check --no-script -p tsconfig.json
 
 # Type check, then build generated harness outputs; pass -y to confirm prompts
 [positional-arguments]

@@ -14,24 +14,24 @@ run-ai *args:
 
 # Apply formatting
 fmt:
-    bun run oxfmt scripts
+    bun fmt --no-script scripts
 
 # Fail on unformatted files without rewriting them
 fmt-check:
-    bun run oxfmt --check scripts
+    bun fmt --no-script --check scripts
 
 # Lint
 lint:
-    bun run oxlint --deny-warnings scripts
+    bun lint --no-script --deny-warnings scripts
 
 # Apply lint fixes and formatting
 fix:
-    bun run oxlint --fix scripts
-    bun run oxfmt scripts
+    bun lint --no-script --fix scripts
+    bun fmt --no-script scripts
 
 # Type check
 typecheck:
-    bun run tsc --noEmit
+    bun check --no-script --noEmit
 
 # Report unused exports, properties, and types
 unused:

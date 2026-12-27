@@ -1,26 +1,25 @@
-# Development recipes for the guard script. Formatting, lint and the test supervisor reuse the registry-cli
-# package's installed tools and settings; root `just typecheck` covers the script's types. Root recipes reach
+# Development recipes for the guard script. Formatting and lint reuse the registry-cli
+# package's settings, and tests its supervisor; root `just typecheck` covers the script's types. Root recipes reach
 # these through `just tools <recipe>`, so deleting this directory removes them too.
-tools := "../../packages/registry-cli/node_modules/.bin"
 settings := "../../packages/registry-cli"
 sources := "hooks __tests__"
 
 # Apply formatting
 fmt:
-    {{ tools }}/oxfmt -c {{ settings }}/.oxfmtrc.json {{ sources }}
+    bun fmt --no-script --config={{ settings }}/.oxfmtrc.json {{ sources }}
 
 # Fail on unformatted files without rewriting them
 fmt-check:
-    {{ tools }}/oxfmt -c {{ settings }}/.oxfmtrc.json --check {{ sources }}
+    bun fmt --no-script --config={{ settings }}/.oxfmtrc.json --check {{ sources }}
 
 # Lint
 lint:
-    {{ tools }}/oxlint -c {{ settings }}/.oxlintrc.json --deny-warnings {{ sources }}
+    bun lint --no-script --config={{ settings }}/.oxlintrc.json --deny-warnings {{ sources }}
 
 # Apply lint fixes and formatting
 fix:
-    {{ tools }}/oxlint -c {{ settings }}/.oxlintrc.json --fix {{ sources }}
-    {{ tools }}/oxfmt -c {{ settings }}/.oxfmtrc.json {{ sources }}
+    bun lint --no-script --config={{ settings }}/.oxlintrc.json --fix {{ sources }}
+    bun fmt --no-script --config={{ settings }}/.oxfmtrc.json {{ sources }}
 
 # Run the guard's tests
 test:

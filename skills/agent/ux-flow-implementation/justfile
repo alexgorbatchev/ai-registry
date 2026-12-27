@@ -1,7 +1,6 @@
 # Development recipes for this skill's bundled scripts. Generated skill copies omit this file and the tests
-# (see .registry-ignore). Formatting and lint reuse the registry-cli package's installed tools and settings;
+# (see .registry-ignore). Formatting and lint reuse the registry-cli package's settings;
 # root `just typecheck` covers the scripts' types.
-tools := "../../../packages/registry-cli/node_modules/.bin"
 settings := "../../../packages/registry-cli"
 sources := "scripts"
 
@@ -10,20 +9,20 @@ test_timeout := "60000"
 
 # Apply formatting
 fmt:
-    {{ tools }}/oxfmt -c {{ settings }}/.oxfmtrc.json {{ sources }}
+    bun fmt --no-script --config={{ settings }}/.oxfmtrc.json {{ sources }}
 
 # Fail on unformatted files without rewriting them
 fmt-check:
-    {{ tools }}/oxfmt -c {{ settings }}/.oxfmtrc.json --check {{ sources }}
+    bun fmt --no-script --config={{ settings }}/.oxfmtrc.json --check {{ sources }}
 
 # Lint
 lint:
-    {{ tools }}/oxlint -c {{ settings }}/.oxlintrc.json --deny-warnings {{ sources }}
+    bun lint --no-script --config={{ settings }}/.oxlintrc.json --deny-warnings {{ sources }}
 
 # Apply lint fixes and formatting
 fix:
-    {{ tools }}/oxlint -c {{ settings }}/.oxlintrc.json --fix {{ sources }}
-    {{ tools }}/oxfmt -c {{ settings }}/.oxfmtrc.json {{ sources }}
+    bun lint --no-script --config={{ settings }}/.oxlintrc.json --fix {{ sources }}
+    bun fmt --no-script --config={{ settings }}/.oxfmtrc.json {{ sources }}
 
 # Run the bundled scripts' tests
 test:

@@ -1,23 +1,23 @@
 # Apply formatting
 fmt:
-    bun run oxfmt .
+    bun fmt --no-script .
 
 # Fail on unformatted files without rewriting them
 fmt-check:
-    bun run oxfmt --check .
+    bun fmt --no-script --check .
 
 # Lint
 lint:
-    bun run oxlint --deny-warnings .
+    bun lint --no-script --deny-warnings .
 
 # Apply lint fixes and formatting
 fix:
-    bun run oxlint --fix .
-    bun run oxfmt .
+    bun lint --no-script --fix .
+    bun fmt --no-script .
 
 # Type check
 typecheck:
-    bun run tsc -p tsconfig.json
+    bun check --no-script -p tsconfig.json
 
 # Report unused exports, properties, and types
 unused:

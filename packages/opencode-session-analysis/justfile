@@ -10,24 +10,24 @@ run-ai *args:
 
 # Apply formatting
 fmt:
-    bun run oxfmt src
+    bun fmt --no-script src
 
 # Fail on unformatted files without rewriting them
 fmt-check:
-    bun run oxfmt --check src
+    bun fmt --no-script --check src
 
 # Lint
 lint:
-    bun run oxlint --deny-warnings src
+    bun lint --no-script --deny-warnings src
 
 # Apply lint fixes and formatting
 fix:
-    bun run oxlint --fix src
-    bun run oxfmt src
+    bun lint --no-script --fix src
+    bun fmt --no-script src
 
 # Type check
 typecheck:
-    bun run tsc -p tsconfig.json
+    bun check --no-script -p tsconfig.json
 
 # Report unused exports, properties, and types
 unused:

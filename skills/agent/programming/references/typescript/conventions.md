@@ -48,7 +48,7 @@ Ownership-location rules:
 - For test and story `fixtures/index.ts` barrels, follow [Fixture Rules](testing.md#fixture-rules).
 - Keep `index.ts` a pure barrel (no local runtime logic), `constants.ts` value-only, and `types.ts` type-only (never leak values from `types.ts`).
 - Import declared types from their owning type modules, never from `constants.ts`, with one exception: allow named erased imports from `constants.ts` (`import type { VALUE }` or `import { type VALUE }`) only when the binding has at least one use and every resolved reference is the value root of a `typeof` query (e.g., `export type UserStatus = (typeof USER_STATUSES)[number]`). Aliases and qualified property queries follow the imported binding; a shadowed local does not qualify an unused import.
-- Keep actual type references, local type re-exports of imported bindings, unused type imports, default or namespace type imports, and inline `import()` type expressions outside that `constants.ts` exception. Run `tsc` to confirm the queried export is a value, because the lint rule checks local binding use rather than cross-module types.
+- Keep actual type references, local type re-exports of imported bindings, unused type imports, default or namespace type imports, and inline `import()` type expressions outside that `constants.ts` exception. Run `bun check --no-script` to confirm the queried export is a value, because the lint rule checks local binding use rather than cross-module types.
 
 ## Architecture
 
@@ -58,9 +58,9 @@ Ownership-location rules:
 
 ## Tooling
 
-- Always prefer `tsc` as the default compiler and typechecker.
+- Typecheck with `bun check --no-script` in Bun projects and `tsc --noEmit` elsewhere. `bun check` emits nothing, so a build that emits JavaScript or declarations keeps `tsc`.
 - **Shared lint and format policy:** `@alexgorbatchev/typescript-ai-policy` needs Bun 1.5.0 or newer and runs with `bun lint --no-script` and `bun fmt --no-script`. It does not install `oxlint` or `oxfmt`, and `oxlint.config.ts` and `oxfmt.config.ts` keep their names.
-- **TypeScript 7 side-by-side:** TypeScript 7 ships as a native binary without a programmatic compiler API. When tooling dependencies (`tsdown`, `@typescript-eslint/rule-tester`, `rolldown-plugin-dts`, etc.) require `require("typescript")`, keep `typescript` at `6.x` (`>=6.0.3`) in `package.json` and install TypeScript 7 under the `@typescript/native` alias:
+- **TypeScript 7 side-by-side:** TypeScript 7 ships as a native binary without a programmatic compiler API. When a build emits or an editor needs the native `tsc` while tooling dependencies (`tsdown`, `@typescript-eslint/rule-tester`, `rolldown-plugin-dts`, etc.) require `require("typescript")`, keep `typescript` at `6.x` (`>=6.0.3`) in `package.json` and install TypeScript 7 under the `@typescript/native` alias:
   ```bash
   bun add -d @typescript/native@npm:typescript@^7.0.2
   ```

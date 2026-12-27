@@ -2,7 +2,7 @@
 
 Bun implementation of the [task automation contract](../cli/best-practices.md#task-automation-justfile). Read that contract first for the required recipes and the read-only `check` rule. Tool selection, the `unused` requirement, and tool invocation rules are in [Bun runtime: Linting & Formatting](runtime.md#linting--formatting); React projects replace the formatting and lint recipes as described in [Bun React Compiler](react-compiler.md#required-react-policy).
 
-This TypeScript template requires installed `oxlint`, `oxfmt`, `ts-unused`, `typescript`, and `@types/bun` development dependencies, a `tsconfig.json`, and behavioral tests. Drop `run`, `run-ai`, and `build` for libraries without an executable. Replace `src/cli.ts` and `mytool` with the actual entrypoint and binary name.
+This TypeScript template requires Bun 1.5.0 or newer, installed `ts-unused` and `@types/bun` development dependencies, lint and format config files, a `tsconfig.json`, and behavioral tests. Formatting, lint, and type checking are Bun built-ins: install no `oxlint` or `oxfmt`, and keep `--no-script` so a `package.json` script of the same name does not run instead. Drop `run`, `run-ai`, and `build` for libraries without an executable. Replace `src/cli.ts` and `mytool` with the actual entrypoint and binary name.
 
 ```justfile
 set dotenv-load := false
@@ -24,20 +24,20 @@ build:
     bun build --compile --outfile bin/mytool src/cli.ts
 
 fmt:
-    bun run oxfmt
+    bun fmt --no-script
 
 fmt-check:
-    bun run oxfmt --check
+    bun fmt --no-script --check
 
 lint:
-    bun run oxlint --deny-warnings
+    bun lint --no-script --deny-warnings
 
 fix:
-    bun run oxlint --fix
-    bun run oxfmt
+    bun lint --no-script --fix
+    bun fmt --no-script
 
 typecheck:
-    bun run tsc --noEmit
+    bun check --no-script
 
 unused:
     bun run --bun ts-unused check tsconfig.json
@@ -49,4 +49,4 @@ test:
 check: fmt-check lint typecheck unused test
 ```
 
-Scope these commands to the project's source and test directories when a repository contains unrelated assets or packages.
+Scope these commands to the project's source and test directories when a repository contains unrelated assets or packages. `bun check` emits nothing: a build that emits JavaScript or declarations keeps `tsc`, with `typescript` as a development dependency.

@@ -58,17 +58,17 @@ export default reactCompilerPlugin;
 
 ## Required React Policy
 
-Every React project must use **`@alexgorbatchev/typescript-ai-policy`** through its shared Oxfmt and Oxlint config factories; installing the dependency alone does not enable the policy. Read the [package README](https://github.com/alexgorbatchev/typescript-ai-policy#readme) and installed peer dependencies before configuring it.
+Every React project must use **`@alexgorbatchev/typescript-ai-policy`** through its shared format and lint config factories; installing the dependency alone does not enable the policy. Read the [package README](https://github.com/alexgorbatchev/typescript-ai-policy#readme) and installed peer dependencies before configuring it.
 
 ```bash
-bun add -D oxlint oxfmt \
+bun add -D \
   "@alexgorbatchev/typescript-ai-policy@github:alexgorbatchev/typescript-ai-policy#<sha>" \
   "ts-unused@github:alexgorbatchev/ts-unused#<sha>"
 ```
 
 Find each SHA under **The owner's packages** in [Libraries and dependencies](../../SKILL.md#libraries-and-dependencies).
 
-Record these in `package.json` `devDependencies`, commit the lockfile, and keep compatible TypeScript and `@types/bun` dependencies installed.
+Record these in `package.json` `devDependencies`, commit the lockfile, and keep `@types/bun` installed.
 
 Create `oxlint.config.ts` and `oxfmt.config.ts`:
 
@@ -84,21 +84,4 @@ export default createOxfmtConfig(() => ({}));
 
 - Remove superseded `.oxlintrc.json` and `.oxfmtrc.json` after transferring applicable project settings through the factories.
 - Consumer lint config is extension-only: do not override shared rules, replace factories with copied rules, or add lint-disable comments to bypass policy findings. Exclude only justified generated or third-party files.
-- Replace the `fmt`, `fmt-check`, `lint`, and `fix` recipes from [Bun justfile](justfile.md) with the policy-backed recipes below (keeping `typecheck`, `unused`, `test`, and `check`). Run under `bun run --bun` so TypeScript config entrypoints load, do not maintain a second lint/format stack, and add `build`/`dev` recipes pointing directly at the project's build and server entrypoints:
-
-```justfile
-fmt:
-    bun run --bun oxfmt --config oxfmt.config.ts .
-
-fmt-check:
-    bun run --bun oxfmt --config oxfmt.config.ts --check .
-
-lint:
-    bun run --bun oxlint --config oxlint.config.ts --deny-warnings .
-
-fix:
-    bun run --bun oxlint --config oxlint.config.ts --fix .
-    bun run --bun oxfmt --config oxfmt.config.ts .
-
-check: fmt-check lint typecheck unused test
-```
+- Use the [Bun justfile](justfile.md) recipes unchanged: `bun lint` and `bun fmt` load these config files directly. Do not maintain a second lint/format stack, and add `build`/`dev` recipes pointing directly at the project's build and server entrypoints.

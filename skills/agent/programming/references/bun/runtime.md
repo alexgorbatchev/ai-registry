@@ -49,19 +49,23 @@ Verify installed behavior against [Bun environment variables](https://bun.sh/doc
 
 ## Linting & Formatting
 
-Use **Oxlint**, **Oxfmt**, and **ts-unused** in every Bun project as `package.json` `devDependencies`:
+Use **`bun lint`**, **`bun fmt`**, **`bun check`**, and **ts-unused** in every Bun project. The first three are built into Bun 1.5.0 or newer (`bun format` and `bun typecheck` do not exist), so add no `oxlint` or `oxfmt` package, and raise any older Bun version in CI, `packageManager`, or setup docs. Install `ts-unused` as a `package.json` `devDependency`:
 
 ```sh
-bun add -D oxlint oxfmt "ts-unused@github:alexgorbatchev/ts-unused#<sha>"
+bun add -D "ts-unused@github:alexgorbatchev/ts-unused#<sha>"
 ```
 
 Find the `ts-unused` SHA under **The owner's packages** in [Libraries and dependencies](../../SKILL.md#libraries-and-dependencies).
 
 Commit `package.json` and `bun.lock`, and run `bun install` on setup. Invoke installed binaries with `bun run <tool>` inside recipes; do not use `bun x`, `bunx`, or `--no-install` for these tasks.
 
+- **`--no-script`:** Pass it to `bun lint`, `bun fmt`, and `bun check` in recipes and scripts; without it a `package.json` script named `lint`, `fmt`, or `check` runs instead of the built-in.
+- **Config files:** `bun lint` and `bun fmt` read `oxlint.config.ts`, `oxfmt.config.ts`, `.oxlintrc.json`, and `.oxfmtrc.json`. Where none exists, pass `--flavor=oxlint` and `--flavor=oxfmt`, because the defaults differ. `--config` honors only a recognized name (`oxlint.config.ts` or a `.json` file for lint), and an `oxlint.config.ts` inside a linted directory applies to that directory even when a root ignore pattern covers it.
+- **Explicit file lists:** `bun fmt` fails on a passed file it cannot format unless given `--ignore-unknown --no-error-on-unmatched-pattern`; `bun lint` fails when nothing matches.
+- **Existing projects:** `bun lint --doctor` and `bun fmt --doctor` list what runs natively and which packages `bun remove` can drop. Config files must stop importing from `oxlint` or `oxfmt`. Keep `typescript` while anything imports its compiler API or a build emits with `tsc`. Bun 1.5.0 lacks some oxlint rules (jest `padding-around-*`, `no-useless-return`), so check a project that enables them.
 - **React projects:** Mandatory **`@alexgorbatchev/typescript-ai-policy`** using `oxlint.config.ts` and `oxfmt.config.ts` factories; see [Required React Policy](react-compiler.md#required-react-policy).
 - **Non-React projects:** Commit `.oxlintrc.json` and `.oxfmtrc.json`, preserving existing formatting conventions where policy permits. Replace superseded lint/format stacks rather than maintaining duplicates.
-- **Recipes:** Expose formatting, lint, `tsc --noEmit`, `unused`, and `bun test` via [Bun justfile](justfile.md).
+- **Recipes:** Expose formatting, lint, `typecheck` (`bun check`), `unused`, and `bun test` via [Bun justfile](justfile.md).
 - **`ts-unused`:** Keep `unused` in `check` for every Bun project, pointed at a `tsconfig.json` covering project source (each relevant package config in workspaces). Use `unused.config.ts` with `defineConfig` from `ts-unused` when needed, enable `packageMode` for published library entrypoints, and restrict exclusions to verified external consumers or generated files; never suppress findings merely to pass `check`. Keep mutating `ts-unused fix` out of `check`.
 
 Consult the [ts-unused](https://github.com/alexgorbatchev/ts-unused#readme), [Oxlint](https://oxc.rs/docs/guide/usage/linter/config.html), and [Oxfmt](https://oxc.rs/docs/guide/usage/formatter/config.html) docs before configuring rules or options.

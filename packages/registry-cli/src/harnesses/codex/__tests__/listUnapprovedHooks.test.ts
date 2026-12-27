@@ -128,6 +128,14 @@ describe("listUnapprovedHooks", () => {
     ]);
   });
 
+  // A request larger than the pipe buffer is still being written when the server exits, so the write always fails.
+  it("says the server exited when it quits while the request is being written", async () => {
+    const longHome = join(codexHome, "a/".repeat(50_000));
+    expect(await listUnapprovedHooks({ codexHome: longHome, command: ["true"] })).toEqual([
+      "⚠️ Could not check which Codex hooks are approved: the Codex app server exited without answering",
+    ]);
+  });
+
   it("skips the check where Codex is not installed", async () => {
     expect(await listUnapprovedHooks({ codexHome, command: [join(root, "missing-codex")] })).toEqual([]);
   });

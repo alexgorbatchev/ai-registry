@@ -57,10 +57,19 @@ async function requestHookList(command: string[], codexHome: string, timeoutMs: 
   }, timeoutMs);
   try {
     const send = (message: unknown) => child.stdin.write(`${JSON.stringify(message)}\n`);
-    send({ id: 1, method: "initialize", params: { clientInfo: { name: "ai-registry-bootstrap", version: "1.0.0" } } });
-    send({ method: "initialized" });
-    send({ id: 2, method: "hooks/list", params: { cwds: [codexHome] } });
-    await child.stdin.flush();
+    try {
+      send({
+        id: 1,
+        method: "initialize",
+        params: { clientInfo: { name: "ai-registry-bootstrap", version: "1.0.0" } },
+      });
+      send({ method: "initialized" });
+      send({ id: 2, method: "hooks/list", params: { cwds: [codexHome] } });
+      await child.stdin.flush();
+    } catch (error) {
+      // A server that has already quit breaks the pipe. Its output ending without an answer reports that below.
+      if (!isRecord(error) || error.code !== "EPIPE") throw error;
+    }
     const decoder = new TextDecoder();
     let buffer = "";
     for await (const chunk of child.stdout) {

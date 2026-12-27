@@ -59,6 +59,7 @@ Ownership-location rules:
 ## Tooling
 
 - Always prefer `tsc` as the default compiler and typechecker.
+- **Shared lint and format policy:** `@alexgorbatchev/typescript-ai-policy` needs Bun 1.5.0 or newer and runs with `bun lint --no-script` and `bun fmt --no-script`. It does not install `oxlint` or `oxfmt`, and `oxlint.config.ts` and `oxfmt.config.ts` keep their names.
 - **TypeScript 7 side-by-side:** TypeScript 7 ships as a native binary without a programmatic compiler API. When tooling dependencies (`tsdown`, `@typescript-eslint/rule-tester`, `rolldown-plugin-dts`, etc.) require `require("typescript")`, keep `typescript` at `6.x` (`>=6.0.3`) in `package.json` and install TypeScript 7 under the `@typescript/native` alias:
   ```bash
   bun add -d @typescript/native@npm:typescript@^7.0.2

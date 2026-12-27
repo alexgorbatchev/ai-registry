@@ -17,6 +17,6 @@ This package renders trusted repository text with EJS, preserving source filenam
 ## Validation
 
 - Tests use the registry-cli fixture factories through `src/__tests__/fixtures.ts`; the preload owns the run root, and `just test` supervises child processes and scratch cleanup. Typechecking is non-emitting so tests can share repository fixtures.
-- Run `just template-resolver check` and `just registry-cli test` from the repository root. `check` runs `bun fmt` and `bun lint` checks, `bun check`, ts-unused in package mode, and tests.
+- Run `just template-resolver check` and `just registry-cli test` from the repository root. `check` runs ts-unused in package mode.
 - Run `just build` after resolver behavior changes and inspect generated outputs.
 - For executable behavior changes, follow the root testing and coverage policy in [Commands and validation](../../AGENTS.md#commands-and-validation); it applies to this package's non-test source.

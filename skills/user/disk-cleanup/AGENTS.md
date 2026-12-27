@@ -7,8 +7,7 @@ status: current
 Maintain the portable development-folder cleanup skill and its Bun scripts in this directory.
 
 - Install locked dependencies: `bun install --frozen-lockfile`. The generated skill ships `bun.lock`, so keep it standalone: after a dependency change, regenerate it with `bun install` in a copy of this directory outside the root workspace and copy the lockfile back.
-- Run format and lint checks, type checks, ts-unused, and behavioral tests: `just check`.
-- Use `bun lint` and `bun fmt` for linting and formatting: `just lint` and `just fmt-check` check them; `just fix` applies fixes.
+- Validate: `just check`; `just fix` applies formatting and lint fixes.
 - Run the tool for agents: `just run-ai skill`, then `just run-ai disk assess --root <target> --system`
   for machine-wide requests on macOS/Linux; omit `--system` for a selected project scope.
 - General disk-space requests require the combined assessment before cleanup recommendations or deletion questions.

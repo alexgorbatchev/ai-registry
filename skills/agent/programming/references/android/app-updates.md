@@ -1,8 +1,8 @@
 # Android app updates
 
-Every Android app that updates itself outside an app store must use [`gpui-mobile-updater`](https://github.com/alexgorbatchev/gpui-mobile-updater), whether its interface is GPUI, Compose or plain Java. Never write another update checker, downloader, decryptor or installer, and never add another update library. Replace an existing one with this crate when working on an app's updates. If the crate lacks something an app needs, add it to the crate.
+Every Android app that updates itself outside an app store must use [`android-updater-kit`](https://github.com/alexgorbatchev/android-updater-kit), whether its interface is GPUI, Blood, Compose or plain Java. Never write another update checker, downloader, decryptor or installer, and never add another update library. Replace an existing one with this kit when working on an app's updates. If it lacks something an app needs, add it there.
 
-- **Integrate:** Follow the crate's README at the commit the app pins. Rust apps add the crate and compile its Java files. Apps without Rust compile the Java files alone.
+- **Integrate:** Follow the kit's README at the commit the app pins. Rust apps add the crate and compile its Java files. Blood apps add the `blood` package from the same commit and compile its Java files. Apps without Rust or Blood compile the Java files alone.
 - **Pin:** Pin a full commit SHA under **The owner's packages** in [Libraries and dependencies](../../SKILL.md#libraries-and-dependencies). Take the Java files and the release scripts from that same commit, so the app and its manifests agree.
 - **Show the notes:** Draw every release note with the offered update. The release scripts refuse a release without notes.
 
@@ -25,5 +25,5 @@ Write the manifest, patches and encrypted files with the crate's `scripts/manife
 `assets/android/updates/` connects a Compose app to the crate. Replace the `{{...}}` placeholders when copying a file.
 
 - [AppUpdates.kt](../../assets/android/updates/AppUpdates.kt) holds the one updater of the process, and [UpdateView.kt](../../assets/android/updates/UpdateView.kt) and [UpdateCard.kt](../../assets/android/updates/UpdateCard.kt) show every state, with tests in [UpdateViewTest.kt](../../assets/android/updates/UpdateViewTest.kt) and [UpdateCardScreenshotTest.kt](../../assets/android/updates/UpdateCardScreenshotTest.kt).
-- [updater.sh](../../assets/android/updates/updater.sh) fetches the crate at the `updater.commit` in `gradle.properties` for apps without Rust. Copy its `android/java` without `NativeBridge.java` into a generated source directory, and exclude the package `io.github.alexgorbatchev.updater` from Kover.
+- [updater.sh](../../assets/android/updates/updater.sh) fetches `android-updater-kit` at the `updater.commit` in `gradle.properties` for apps without Rust. Copy its `android/java` without `NativeBridge.java` into a generated source directory, and exclude the package `io.github.alexgorbatchev.updater` from Kover.
 - [release-encrypted.sh](../../assets/android/updates/release-encrypted.sh) publishes for a private source repository, and [release-public.sh](../../assets/android/updates/release-public.sh) for a public one.

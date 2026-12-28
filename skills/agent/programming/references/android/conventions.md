@@ -19,7 +19,7 @@ Verified baseline:
 
 ## In-app updates
 
-Using `gpui-mobile-updater` is mandatory for in-app updates, including in apps without Rust. Read [Android app updates](app-updates.md) before adding, changing or publishing them.
+Using `android-updater-kit` is mandatory for in-app updates, including in apps without Rust. Read [Android app updates](app-updates.md) before adding, changing or publishing them.
 
 ## Architecture and Kover coverage
 

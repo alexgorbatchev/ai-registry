@@ -19,7 +19,7 @@ Non-obvious build, packaging, runtime, and input traps for running GPUI on Andro
 
 ## In-app updates
 
-Using the `gpui-mobile-updater` crate is mandatory for in-app updates. Read [Android app updates](../android/app-updates.md) before adding, changing or publishing them.
+Using the `android-updater-kit` crate is mandatory for in-app updates. Read [Android app updates](../android/app-updates.md) before adding, changing or publishing them.
 
 ## Manifest, Activity bridge, and startup
 

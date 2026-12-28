@@ -62,7 +62,7 @@ Read each reference before working in its domain:
 - [Rust disk usage](references/rust/disk-usage.md): Rust builds, tests, `cargo-llvm-cov` coverage, profile changes, or 5 GB artifact cleanup.
 - [GPUI development](references/rust/gpui.md): GPUI apps, rendering traps, input/focus, headless screenshots, profiling, or Linux CI smoke tests.
 - [GPUI on Android](references/rust/gpui-android.md): GPUI apps on Android (read alongside [GPUI development](references/rust/gpui.md)).
-- [Android app updates](references/android/app-updates.md): adding, changing, or publishing in-app updates for any Android app, GPUI or not, including the mandatory `gpui-mobile-updater` crate, where to publish, and update keys.
+- [Android app updates](references/android/app-updates.md): adding, changing, or publishing in-app updates for any Android app, GPUI or not, including the mandatory `android-updater-kit` crate/package, where to publish, and update keys.
 - [TypeScript testing](references/typescript/testing.md): TypeScript unit/integration tests and fixture rules.
 - [React development and testing](references/typescript/react-development.md): any new web UI in any language's project, the shared component library, embedded pages, React components, styling ownership, test IDs, and React testing.
 - [Storybook](references/typescript/storybook.md): Storybook setup, story file contracts, browser `play` tests, and `act(...)`/warning debugging.

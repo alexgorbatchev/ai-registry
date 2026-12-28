@@ -43,7 +43,7 @@ Treat these Storybook rules and the shared lint policy as hard requirements for 
 
 ## Browser `play` Tests
 
-- Treat `play` tests as real browser tests (Playwright + Vitest browser mode), not JSDOM. Use `storybook/test` utilities (`within`, `userEvent`, `expect`, `waitFor`). Never use JSDOM hacks, manual DOM event mocking, `dispatchEvent` simulations, or geometry stubs (`getBoundingClientRect`, `elementsFromPoint`); assert real DOM and computed browser state.
+- Treat `play` tests as real browser tests (Playwright via `@alexgorbatchev/storybook-test-runner-bun` against `storybook-react-rsbuild`), not JSDOM or Vitest browser mode. Use `storybook/test` utilities (`within`, `userEvent`, `expect`, `waitFor`). Never use JSDOM hacks, manual DOM event mocking, `dispatchEvent` simulations, or geometry stubs (`getBoundingClientRect`, `elementsFromPoint`); assert real DOM and computed browser state.
 - For interactive components, do not stop at `toBeVisible()`—drive the interaction and assert observable results (updated text, pressed/disabled state, callback effects, opened/closed overlays, layout constraints).
 - Do not write tests that only assert static CSS, Tailwind class strings, theme token values, exact color values, xterm palettes, or full stylesheet text when those are implementation details; prefer observable behavior, accessibility state, config registration, or browser-visible interactions.
 - Never use hard-coded timeouts (`setTimeout`, `sleep`, arbitrary delays). Wait on observable browser transitions using `findBy*` (appearance) and `waitFor` (disappearance or state settling).

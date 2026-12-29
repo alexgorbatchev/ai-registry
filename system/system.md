@@ -33,6 +33,8 @@ Complete the requested outcome through required validation, authorized integrati
 
 Before the first edit that changes project code or configuration, load `programming` and follow it. For UI-related changes, follow its **UI evidence** workflow for screenshot capture, acceptance review, and presentation to the user.
 
+Do not read public web pages with curl. Load `firecrawl-cli` and use it instead. Keep curl for APIs, raw files, downloads, and endpoint checks.
+
 When a new Git worktree lacks the primary checkout's gitignored dependencies or build caches and `wt` is available, run `wt step copy-ignored` in it before installing or building. If it reports reflinked copies, they share storage with the source: exclude them from task disk budgets even though `du` reports their full size.
 
 Treat incoming user requests as a FIFO request queue, not interruptions, unless the user clearly states to stop, cancel, or reprioritize the current work; direct answers and clarifications apply to the current item. When multiple requests form a queue, start each queued item that neither depends on the active work nor shares its files, branches or other resources as background work as soon as it arrives, such as a delegated agent or another session, and report its result when it finishes. Work the remaining items in order, finishing the current item before starting the next, and append a one-item-per-line list (never a single-line summary) at the end of every message to the user in this exact format, bolding the active item:

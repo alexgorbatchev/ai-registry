@@ -4,16 +4,16 @@ description: Use when automating real rendered web pages or web apps with agent-
 author: alexgorbatchev
 metadata:
   created_on: 2026-04-15 21:48
-  last_modified: 2026-12-01 10:52
+  last_modified: 2026-12-29 08:45
   status: current
 allowed-tools: Bash(agent-browser:*), Bash(npx agent-browser:*)
 ---
 
 ## Scope and command lookup
 
-- Use `agent-browser` for real rendered web pages and web apps. Use plain HTTP or API tools for static fetches and direct API calls.
+- Use `agent-browser` for web pages and apps that need interaction, a session or visual inspection. Load `firecrawl-cli` to read public pages. Use plain HTTP or API tools for direct API calls and downloads.
 - Never use `agent-browser` for web search (Google, DuckDuckGo, Bing, and similar engines): their CAPTCHAs block it. Load `firecrawl-cli` and use `firecrawl search` instead.
-- Use `agent-browser read <url>` for documentation or text pages (fetches over HTTP without launching Chrome); omit the URL to read the active tab's rendered DOM.
+- Use `agent-browser read <url>` for text pages on localhost (fetches over HTTP without launching Chrome); omit the URL to read the active tab's rendered DOM.
 - Consult `agent-browser --help` and `agent-browser <cmd> --help` for commands, flags, config keys, and environment variables.
 
 ## Session isolation

@@ -17,6 +17,14 @@
       "source": "alexgorbatchev/archify",
       "sourceType": "github"
     },
+    "blood": {
+      "commit": "0669fb0d91e023905f080bdcd9495d9a55a577ad",
+      "computedHash": "91d376098e8e355d091e71daf3a9f88cc75364e27ece4bd70ff16618abc4a746",
+      "installMode": "copy",
+      "skillPath": "skills/blood/SKILL.md",
+      "source": "anomalyco/blood",
+      "sourceType": "github"
+    },
     "diagnosing-bugs": {
       "computedHash": "",
       "skillPath": "skills/engineering/diagnosing-bugs/SKILL.md",

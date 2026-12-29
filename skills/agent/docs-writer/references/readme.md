@@ -16,6 +16,7 @@ Never restate these shared rules in a variant file, another skill, or a project.
 - **Naming consistency**: Pick one canonical name from source, wrap it in backticks, and use it consistently (do not alternate between repo slug, package name, and command/import name).
 - **No contributor guidance**: Build-from-source, test commands, and release procedures belong in `AGENTS.md` or contributor docs, not the README.
 - **Editing existing READMEs**: Preserve working structure; delete stale text rather than appending corrections beneath it; rewrite surrounding prose in one present-tense voice leaving no trace of the edit.
+- **UI screenshots**: Projects with a user interface (web, desktop, mobile, or TUI) include current screenshots in `README.md` showing the real interface with non-private data, recaptured via the project's screenshot task whenever visible UI changes (follow `programming` for capture tooling, inspection, and blind review).
 
 ## Section order
 

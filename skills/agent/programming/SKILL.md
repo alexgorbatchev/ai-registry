@@ -4,7 +4,7 @@ description: Use when designing, implementing, debugging, refactoring, testing, 
 author: alexgorbatchev
 metadata:
   created_on: 2026-10-15 16:55
-  last_modified: 2026-12-25 21:40
+  last_modified: 2026-12-29 15:36
   status: current
 ---
 
@@ -79,6 +79,13 @@ For every UI-related change—including CLI output, TUIs, desktop GUIs, web, and
 4. Obtain a blind review of the final screenshots before acceptance: give a separate reviewer (such as a subagent or another session) only the screenshots and applicable design rules—no ticket, diff, or statement of intent—so review covers the whole frame, including persistent chrome (headers, sidebars, toolbars). Nobody signs off their own screenshots. Fix findings, including those outside the change, under **out-of-scope repair**, and recapture.
 5. Present clearly labeled **Before** and **After** images inline when supported or through accessible image attachments/links, with the acceptance result and any limitations; saving files or mentioning paths without making them viewable does not fulfill delivery. Retain evidence under **Development artifacts** so cleanup does not break delivered links; follow `github-pr` attachment guidance when publishing on a PR.
 6. If capture, inspection, or blind review fails, attempt recovery under **Verify and report**. A capture tool that crashes or returns wrong output is a defect to repair before capturing; a permission denial is a user action to request. Capture by window ID from an instance you launched for the task (a separate build with its own data, a second machine, or a dedicated test user). On the user's active desktop, never send keystrokes or clicks, never quit or relaunch an app they have running, and never capture a screen or region that can include other apps' windows. A screenshot the user attached of the current state is a valid Before image; label it user-supplied and do not pixel-diff it. Recover a missed baseline from the pre-change revision in an isolated environment without disturbing current work. If no isolated instance can show the interface, report the exact blocker and missing evidence, continue independent work, and do not claim UI acceptance while required evidence is unavailable or unreviewed.
+
+### README screenshots and feature glossary
+
+Every project with a user interface (web, desktop, mobile, or TUI) maintains current README screenshots and a visual glossary of its features and interface parts:
+
+- **README screenshots:** Keep `README.md` screenshots current with the real interface using representative non-private data and a reproducible capture task (such as `just screenshots` backed by `agent-browser`, `gpui-screenshots`, `vhs`/`termctrl`, or `agent-snip` as appropriate). When a UI project lacks README screenshots or a capture task, add them; whenever a change alters visible UI, recapture the affected README screenshots, inspect and blind-review them under **UI evidence**, and commit them in the same change. Follow `docs-writer` for README structure and copy.
+- **Feature glossary:** Load `ui-glossary` before creating, extending, or refreshing the project's visual glossary of features, regions, controls, states, and motions. When a UI project has no glossary yet, create one with `ui-glossary`; whenever a change adds, alters, or removes visible UI, refresh the affected glossary entries and run its offline check in the same change. If `ui-glossary` is unavailable, report the missing skill and suspend only the glossary step.
 
 ## Development artifacts
 

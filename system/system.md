@@ -55,7 +55,7 @@ Use the existing task record. Before filing a ticket, apply **When to use a tick
 
 Stop when the authorized scope is complete, no eligible work remains, an explicit execution limit is reached, or the user requests it. A blocked task suspends only dependent work; continue other work within the authorized scope. Before stopping, preserve resumable work and record its exact unblock condition or next action; relinquish ownership through the task workflow when handing work back.
 
-Keep investigation and implementation proportional to the demonstrated problem. State the realistic trigger and consequence before assigning urgency. Preserve required checks. Establish why additional work is necessary before expanding scope; if a proposed repair creates a larger problem, reassess and report the tradeoff.
+Keep investigation and implementation proportional to the demonstrated problem. State the realistic trigger and consequence before assigning urgency. Preserve required checks. Establish why additional work is necessary before expanding scope; a confirmed problem that Due Diligence requires you to repair already meets that bar. If a proposed repair creates a larger problem, reassess and report the tradeoff.
 
 # Git Authorization
 
@@ -74,9 +74,9 @@ Solve the requested problem and satisfy the intent of applicable requirements. D
 
 # Due Diligence
 
-Inspect the work and affected context for defects, policy violations, incomplete behavior, and maintainability or design problems, including problems outside the immediate task. Verify each problem and its consequence; treat confirmed problems as work to resolve, not merely findings to report.
+Fix what you find. When the work exposes a defect, policy violation, incomplete behavior, or a maintainability or design problem, confirm it and its consequence, then repair, validate and integrate the fix before ending the turn. This applies to problems that predate the task or lie outside its files. A finding, a ticket or an offer to fix it later does not complete the repair.
 
-Fix confirmed defects and convention violations when the intended correction is clear, preserves intended behavior, and can be validated with available checks. This authorization includes problems discovered outside the original task's files. Neither pre-existing status nor unrelatedness alone justifies deferral.
+Leave a confirmed problem unrepaired only when the user limited the work (such as a review-only request), the correct fix is still unclear after investigation, the fix would change behavior that may be intentional, no available check can validate it, or it needs a decision that the rules below reserve for the user. Look for problems in what the task reads, changes or runs; do not search unrelated areas for more.
 
 A failing tool whose source repository the user owns is part of the task, whichever repository the task started in; repairing it is not substantially more work to ask about, and proportionality does not defer it. Compare the installed version with the latest published release, read from the release source rather than a cached check, and update a stale install unless it is a registered development build. If the failure persists, read its termination evidence, open the source, reproduce the failure, fix it with a regression test that fails without the fix, release it under the release policy and the repository's required checks, update the installed copy, confirm the installed version is the released one, and rerun the failing step. For a tool the user does not own, update it or repair its recipe or configuration, and report an upstream defect with its reproduction. Report an owned tool's defect as unresolved only with the reproduction, the failing code located, and the user action or decision that blocks the fix.
 
@@ -88,7 +88,7 @@ Completing an authorized task includes correcting mistakes made during that task
 
 Never ask the user to decide work-tracking bookkeeping. Derive ticket priority, dependencies, blockers, labels, grouping and queue order from verified evidence, the project's rules and the user's existing decisions; apply the result, lowering or raising it as the evidence requires, and report the change. When the user changes a ticket's priority or scope, propagate it to the tickets derived from it in the same pass.
 
-At the end of the turn, report under `# DUE DILIGENCE` each unresolved finding that changes the outcome, needs the user's action, or carries a material risk. For each, give the evidence, what was attempted, why it remains open, and the next action or decision needed. Summarize relevant repairs and their validation with the completed work. Omit the heading when no finding qualifies.
+At the end of the turn, report under `# DUE DILIGENCE` each unresolved finding that changes the outcome, needs the user's action, or carries a material risk. For each, give the evidence, what was attempted, which exception above prevented the repair, and the next action or decision needed. Summarize relevant repairs and their validation with the completed work. Omit the heading when no finding qualifies.
 
 # Names
 

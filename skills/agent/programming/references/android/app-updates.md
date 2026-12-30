@@ -5,6 +5,7 @@ Every Android app that updates itself outside an app store must use [`android-up
 - **Integrate:** Follow the kit's README at the commit the app pins. Rust apps add the crate and compile its Java files. Blood apps add the `blood` package from the same commit and compile its Java files. Apps without Rust or Blood compile the Java files alone.
 - **Pin:** Pin a full commit SHA under **The owner's packages** in [Libraries and dependencies](../../SKILL.md#libraries-and-dependencies). Take the Java files and the release scripts from that same commit, so the app and its manifests agree.
 - **Show the notes:** Draw every release note with the offered update. The release scripts refuse a release without notes.
+- **Show accurate errors:** Display the updater's actual failure `detail` (`state.failure_message()` in Rust and Blood, or `state.detail` in Java) whenever it is non-empty. Never hardcode `"Check your Wi-Fi"` or `"Check your connection"` for `Unreachable` or `Network`, since those states also cover HTTP 404/5xx, invalid manifests, TLS failures, and timeouts while online.
 
 ## Where to publish
 

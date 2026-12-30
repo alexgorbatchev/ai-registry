@@ -37,5 +37,6 @@ object AppUpdates {
         done = done,
         size = release?.size ?: 0,
         reason = reason,
+        detail = detail,
     )
 }

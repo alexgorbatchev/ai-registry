@@ -55,4 +55,20 @@ class UpdateViewTest {
         val messages = (Reason.entries - Reason.NONE).map { UpdateView(Kind.FAILED, reason = it).message }
         assertEquals(messages.size, messages.toSet().size)
     }
+
+    @Test
+    fun prefersExactFailureDetailOverGenericFallback() {
+        assertEquals(
+            "No release manifest found (HTTP 404)",
+            UpdateView(Kind.UNREACHABLE, detail = "No release manifest found (HTTP 404)").message,
+        )
+        assertEquals(
+            "Could not reach the update server.",
+            UpdateView(Kind.UNREACHABLE).message,
+        )
+        assertEquals(
+            "Wrong key for the update",
+            UpdateView(Kind.FAILED, reason = Reason.INCOMPATIBLE, detail = "Wrong key for the update").message,
+        )
+    }
 }

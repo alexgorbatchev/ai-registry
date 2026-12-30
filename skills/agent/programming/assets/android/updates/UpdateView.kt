@@ -18,6 +18,7 @@ data class UpdateView(
     val done: Long = 0,
     val size: Long = 0,
     val reason: Reason = Reason.NONE,
+    val detail: String = "",
 ) {
     val message: String?
         get() = when (kind) {
@@ -30,7 +31,7 @@ data class UpdateView(
             Kind.FAILED -> failure()
             Kind.CHECKING -> "Checking for updates…"
             Kind.CURRENT -> "The app is up to date."
-            Kind.UNREACHABLE -> "Could not check for updates. Check your connection."
+            Kind.UNREACHABLE -> detail.ifBlank { "Could not reach the update server." }
         }
 
     val button: UpdateButton?
@@ -49,14 +50,16 @@ data class UpdateView(
     val progress: Float?
         get() = if (kind == Kind.DOWNLOADING && size > 0) (done.toFloat() / size).coerceIn(0f, 1f) else null
 
-    private fun failure(): String = when (reason) {
-        Reason.NETWORK -> "The download failed. Check your connection."
-        Reason.STORAGE -> "The update could not be saved. Free some space."
-        Reason.DAMAGED -> "The download was damaged."
-        Reason.REJECTED -> "The download is not a newer version of this app."
-        Reason.BLOCKED -> "This device does not allow the update."
-        Reason.INCOMPATIBLE -> "This copy of the app cannot install the update."
-        Reason.SYSTEM, Reason.NONE -> "Android refused the update."
+    private fun failure(): String = detail.ifBlank {
+        when (reason) {
+            Reason.NETWORK -> "The download did not finish."
+            Reason.STORAGE -> "The update could not be saved. Free some space."
+            Reason.DAMAGED -> "The download was damaged."
+            Reason.REJECTED -> "The download is not a newer version of this app."
+            Reason.BLOCKED -> "This device does not allow the update."
+            Reason.INCOMPATIBLE -> "This copy of the app cannot install the update."
+            Reason.SYSTEM, Reason.NONE -> "Android refused the update."
+        }
     }
 
     // A patch can be a few kilobytes.

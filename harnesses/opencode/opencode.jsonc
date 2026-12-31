@@ -44,10 +44,10 @@
   "experimental": {
     "mcp_timeout": 420000
   },
-  "default_agent": "developer",
+  "default_agent": "build",
   "agent": {
-    "build": {
-      "disable": true
+    "plan": {
+      "hidden": true
     }
   }
 }
